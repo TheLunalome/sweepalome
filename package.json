@@ -1,0 +1,12 @@
+{
+  "name": "sweepalome",
+  "version": "0.1.0",
+  "description": "Local, read-only duplicate file reports across folders and devices",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "bin": { "sweepalome": "./src/scan.mjs", "sweepalome-merge": "./src/merge.mjs" },
+  "files": ["src/*.mjs", "rules.example.json", "SECURITY.md"],
+  "scripts": { "test": "node --test" }
+}

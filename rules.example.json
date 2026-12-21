@@ -1,0 +1,8 @@
+{
+  "skip": ["**/cache/**"],
+  "protect": ["**/originals/**"],
+  "keepCopies": ["**/backups/**"],
+  "prefer": ["**/library/**"],
+  "roles": [{"pattern": "**/downloads/**", "role": "downloads"}],
+  "minSize": 1
+}

@@ -1,0 +1,77 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { mergeCatalogs, catalogRow } from '../src/lib.mjs';
+import { prepareOutDir, literal } from '../src/out.mjs';
+import { parseArgs } from '../src/scan.mjs';
+
+function sample(t) {
+  const base = fs.mkdtempSync(path.join(os.tmpdir(), 'sample space-'));
+  t.after(() => fs.rmSync(base, { recursive: true, force: true }));
+  const root = path.join(base, 'example-private');
+  fs.mkdirSync(root);
+  for (const f of ['one.tmp', 'two.txt']) fs.writeFileSync(path.join(root, f), 'sample text');
+  const run = (cli, ...args) => spawnSync(process.execPath,
+    [fileURLToPath(new URL('../src/' + cli + '.mjs', import.meta.url)), ...args],
+    { cwd: base, encoding: 'utf8' });
+  return { root, base, run };
+}
+
+test('default report contains only numbers, even when labels and filenames are supplied', t => {
+  const { root, base, run } = sample(t);
+  const result = run('scan', '--root', root, '--out', 'out', '--machine', 'secret-label');
+  assert.equal(result.status, 0, result.stderr);
+  assert.doesNotMatch(result.stderr + result.stdout, /example-private|secret-label|one\.tmp/);
+  assert.deepEqual(fs.readdirSync(path.join(base,'out')), ['summary.json']);
+  const summary = JSON.parse(fs.readFileSync(path.join(base,'out','summary.json')));
+  assert.equal(summary.groups, 1);
+  assert.ok(Object.values(summary).every(Number.isFinite));
+});
+
+test('two labeled detail scans merge, repeated device labels fail', t => {
+  const { root, base, run } = sample(t);
+  for (const machine of ['left','right']) {
+    const result = run('scan', '--root', root, '--out', machine, '--machine', machine, '--details', '--hash-all');
+    assert.equal(result.status, 0, result.stderr);
+  }
+  const catalog = 'left/catalog.jsonl';
+  assert.equal(run('merge', '--out', 'bad', catalog, catalog).status, 1);
+  const result = run('merge','--out','merged',catalog,'right/catalog.jsonl');
+  assert.equal(result.status, 0, result.stderr);
+  const data = JSON.parse(fs.readFileSync(path.join(base,'merged','merge.json')));
+  assert.equal(data.duplicates.crossMachine, 1);
+  assert.ok(data.groups[0].copies.some(c => c.status === 'review'));
+});
+
+test('output cannot enter a scan via junction, symlink or dot-prefixed name', t => {
+  const {base,root} = sample(t);
+  const link = path.join(base,'alias');
+  fs.symlinkSync(root, link, process.platform === 'win32' ? 'junction' : 'dir');
+  for (const p of [path.join(link,'out'), path.join(root,'..notes')]) {
+    assert.throws(() => prepareOutDir(p,[{path:root}]), /inside/);
+    assert.ok(!fs.existsSync(p));
+  }
+  assert.throws(() => prepareOutDir(path.join(base,'out'),[{path:root},{path:root}]), /Overlapping/);
+});
+
+test('invalid hashing limits fail before scanning', () => {
+  for (const flag of ['--jobs','--chunk','--min-size'])
+    for (const n of ['-2','0','NaN','1.5']) assert.throws(() => parseArgs([flag,n]), /Invalid/);
+});
+
+test('catalog preserves incomplete reads and shared storage', () => {
+  const file = {size: 10, hash:'a'.repeat(64), id:'1:1', path:'/a', nlink:1, role:'primary'};
+  for (const state of ['changed','unreadable','sharedBlocks']) {
+    const other = {...file,id:'1:2',path:'/b',role:'unknown',[state]:true};
+    const merged = mergeCatalogs([file, other].map(catalogRow));
+    assert.equal(merged.duplicates.reclaimableBytes,0);
+  }
+});
+
+test('Markdown renders user strings as literal text', () => {
+  assert.doesNotMatch(literal('x\n![test](sample) <img>'), /\n|!\[|<img>/);
+});
