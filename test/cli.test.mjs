@@ -75,3 +75,53 @@ test('catalog preserves incomplete reads and shared storage', () => {
 test('Markdown renders user strings as literal text', () => {
   assert.doesNotMatch(literal('x\n![test](sample) <img>'), /\n|!\[|<img>/);
 });
+
+test('merge summary reports coverage without writing private details', t => {
+  const { root, base, run } = sample(t);
+  fs.writeFileSync(path.join(root, 'unique.txt'), 'different size');
+  for (const machine of ['private-left', 'private-right']) {
+    const scan = run('scan', '--root', root, '--out', machine, '--machine', machine, '--details');
+    assert.equal(scan.status, 0, scan.stderr);
+  }
+  const result = run('merge', '--summary-only', '--out', 'summary',
+    'private-left/catalog.jsonl', 'private-right/catalog.jsonl');
+  assert.equal(result.status, 0, result.stderr);
+  const dir = path.join(base, 'summary');
+  assert.deepEqual(fs.readdirSync(dir), ['summary.json']);
+  const raw = fs.readFileSync(path.join(dir, 'summary.json'), 'utf8');
+  assert.doesNotMatch(raw + result.stderr + result.stdout, /private-|example-private|one\.tmp|[a-f0-9]{64}/);
+  const data = JSON.parse(raw);
+  assert.ok(Object.values(data).every(Number.isFinite));
+  assert.equal(data.machines, 2);
+  assert.equal(data.files, 6);
+  assert.equal(data.unhashed, 2);
+  assert.equal(data.groups, 1);
+  assert.equal(data.crossMachine, 1);
+});
+
+test('single entry point runs scan and merge and reports its version', t => {
+  const { root, base, run } = sample(t);
+  const pkg = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
+  const v = run('cli', '--version');
+  assert.equal(v.status, 0, v.stderr);
+  assert.equal(v.stdout.trim(), pkg.version);
+  assert.equal(run('cli', 'unknown-command').status, 2);
+  const s = run('cli', 'scan', '--root', root, '--out', 'one', '--machine', 'a', '--details', '--hash-all');
+  assert.equal(s.status, 0, s.stderr);
+  const m = run('cli', 'merge', '--summary-only', '--out', 'totals', path.join(base, 'one', 'catalog.jsonl'));
+  assert.equal(m.status, 0, m.stderr);
+  assert.deepEqual(fs.readdirSync(path.join(base, 'totals')), ['summary.json']);
+});
+
+test('runs through a symlinked bin, as npm installs it, and merge has --help', t => {
+  const { base } = sample(t);
+  if (process.platform === 'win32') return;
+  const link = path.join(base, 'sweepalome-link.mjs');
+  fs.symlinkSync(fileURLToPath(new URL('../src/cli.mjs', import.meta.url)), link);
+  const v = spawnSync(process.execPath, [link, '--version'], { encoding: 'utf8' });
+  assert.equal(v.status, 0, v.stderr);
+  assert.match(v.stdout, /^\d+\.\d+\.\d+/);
+  const h = spawnSync(process.execPath, [fileURLToPath(new URL('../src/cli.mjs', import.meta.url)), 'merge', '--help'], { encoding: 'utf8' });
+  assert.equal(h.status, 0);
+  assert.match(h.stdout, /Usage: sweepalome merge/);
+});

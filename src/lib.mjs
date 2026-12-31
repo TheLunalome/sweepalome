@@ -9,6 +9,14 @@ import fsp from 'node:fs/promises';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { execFile } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+
+// True when this module is the script Node was started with, also through npm's bin symlinks.
+export function isDirectRun(moduleUrl) {
+  if (!process.argv[1] || !moduleUrl || !String(moduleUrl).startsWith('file:')) return false;
+  try { return fs.realpathSync(process.argv[1]) === fs.realpathSync(fileURLToPath(moduleUrl)); }
+  catch { return false; }
+}
 
 export const VERSION = 1;
 export const ROLES = ['primary', 'media', 'unknown', 'scratch', 'downloads', 'backup'];
