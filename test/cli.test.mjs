@@ -75,3 +75,26 @@ test('catalog preserves incomplete reads and shared storage', () => {
 test('Markdown renders user strings as literal text', () => {
   assert.doesNotMatch(literal('x\n![test](sample) <img>'), /\n|!\[|<img>/);
 });
+
+test('merge summary reports coverage without writing private details', t => {
+  const { root, base, run } = sample(t);
+  fs.writeFileSync(path.join(root, 'unique.txt'), 'different size');
+  for (const machine of ['private-left', 'private-right']) {
+    const scan = run('scan', '--root', root, '--out', machine, '--machine', machine, '--details');
+    assert.equal(scan.status, 0, scan.stderr);
+  }
+  const result = run('merge', '--summary-only', '--out', 'summary',
+    'private-left/catalog.jsonl', 'private-right/catalog.jsonl');
+  assert.equal(result.status, 0, result.stderr);
+  const dir = path.join(base, 'summary');
+  assert.deepEqual(fs.readdirSync(dir), ['summary.json']);
+  const raw = fs.readFileSync(path.join(dir, 'summary.json'), 'utf8');
+  assert.doesNotMatch(raw + result.stderr + result.stdout, /private-|example-private|one\.tmp|[a-f0-9]{64}/);
+  const data = JSON.parse(raw);
+  assert.ok(Object.values(data).every(Number.isFinite));
+  assert.equal(data.machines, 2);
+  assert.equal(data.files, 6);
+  assert.equal(data.unhashed, 2);
+  assert.equal(data.groups, 1);
+  assert.equal(data.crossMachine, 1);
+});

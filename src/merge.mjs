@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Sweepalome merge: reads catalog.jsonl files from several machines and finds the same file on
 // more than one of them (matched by size and full hash). Read-only; writes merge.json and merge.md
-// into a new folder.
+// into a new folder, or just numeric totals with --summary-only.
 //
 import { pathToFileURL } from 'node:url';
 import { literal } from './out.mjs';
@@ -28,14 +28,16 @@ export function renderMerge(m) {
 
 export function main(argv) {
   let out = '', rulesFile = '';
+  let summaryOnly = false;
   const files = [];
   for (let i = 0; i < argv.length; i++) {
-    if (argv[i] === '--out') out = argv[++i];
+    if (argv[i] === '--summary-only') summaryOnly = true;
+    else if (argv[i] === '--out') out = argv[++i];
     else if (argv[i] === '--rules') rulesFile = argv[++i];
     else if (argv[i].startsWith('--')) throw new Error('Unknown merge option');
     else files.push(argv[i]);
   }
-  if (!out || files.length < 1) { process.stdout.write('Usage: node src/merge.mjs --out <new dir> [--rules rules.json] catalog.jsonl ...\n'); return 2; }
+  if (!out || files.length < 1) { process.stdout.write('Usage: node src/merge.mjs --out <new dir> [--summary-only] [--rules rules.json] catalog.jsonl ...\n'); return 2; }
   const rules = rulesFile ? JSON.parse(fs.readFileSync(rulesFile, 'utf8')) : {};
   const labels = new Set();
   const rows = files.flatMap(file => {
@@ -50,8 +52,17 @@ export function main(argv) {
   const m = mergeCatalogs(rows, rules);
   if (fs.existsSync(out) && fs.readdirSync(out).length) throw new Error(`Output folder ${out} is not empty.`);
   fs.mkdirSync(out, { recursive: true, mode: 0o700 });
-  fs.writeFileSync(path.join(out, 'merge.json'), JSON.stringify(m, null, 2) + '\n', { flag: 'wx', mode: 0o600 });
-  fs.writeFileSync(path.join(out, 'merge.md'), renderMerge(m), { flag: 'wx', mode: 0o600 });
+  const write = (name, data) => fs.writeFileSync(path.join(out, name), data, { flag: 'wx', mode: 0o600 });
+  if (summaryOnly) {
+    // Explicitly select totals so future detail fields stay out of this report.
+    const { groups, crossMachine, reclaimableBytes } = m.duplicates;
+    const totals = { machines: m.machines.length, files: m.files, unhashed: m.unhashed,
+      groups, crossMachine, reclaimableBytes };
+    write('summary.json', JSON.stringify(totals, null, 2) + '\n');
+  } else {
+    write('merge.json', JSON.stringify(m, null, 2) + '\n');
+    write('merge.md', renderMerge(m));
+  }
   process.stderr.write(`Merged ${m.files} files from ${m.machines.length} machines: ${m.duplicates.crossMachine} groups across machines.\n`);
   return 0;
 }

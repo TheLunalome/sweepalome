@@ -24,6 +24,16 @@ node src/merge.mjs --out ./comparison left/catalog.jsonl right/catalog.jsonl
 
 The merge writes private `merge.md` and `merge.json`. Use one recent catalog per machine. Separate aliases for one physical disk inflate totals. Ordinary scans skip hashing unique sizes, so those files cannot match across machines without `--hash-all`.
 
+### Compare totals without saving paths
+
+To check how many duplicate groups span machines before making a detailed report, run this command in place of the last command above.
+
+```sh
+node src/merge.mjs --summary-only --out ./totals left/catalog.jsonl right/catalog.jsonl
+```
+
+This writes only `summary.json`. It contains counts of machines, files, unhashed files above the size threshold, duplicate groups and groups spanning machines, plus estimated reclaimable bytes. If `unhashed` is positive, the comparison may have missed matches. Check scan errors and use `--hash-all` on both machines. Keep the input catalogs private.
+
 ## How to interpret results
 
 - The scanner groups files by size, compares the beginning and end of large candidates, then requires equal full SHA-256 hashes. Empty files are skipped by default. Hardlinks to a single inode count as one copy.
