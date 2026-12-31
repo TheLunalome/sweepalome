@@ -17,12 +17,14 @@ const sample = [
   `10,${'a'.repeat(32)},${H('1')},/drive/photos/a, with comma.jpg`,
   `20,${'b'.repeat(32)},${H('2')},D:\\backup\\b.jpg`,
   'not,a,valid,row',
+  `10,${'a'.repeat(32)},${H('1')},/drive/photos/a, with comma.jpg`,
   '',
 ].join('\n');
 
 test('hashdeep rows become catalog files, commas in names and Windows paths included', () => {
-  const { files, skipped } = fromHashdeep(sample, { machine: 'usb', role: 'backup' });
+  const { files, skipped, repeated } = fromHashdeep('\uFEFF' + sample.replace(/\n/g, '\r\n'), { machine: 'usb', role: 'backup' });
   assert.equal(skipped, 1);
+  assert.equal(repeated, 1);
   assert.deepEqual(files.map((f) => [f.path, f.size, f.hash, f.machine, f.role]), [
     ['/drive/photos/a, with comma.jpg', 10, H('1'), 'usb', 'backup'],
     ['D:/backup/b.jpg', 20, H('2'), 'usb', 'backup'],
@@ -33,6 +35,7 @@ test('hashdeep rows become catalog files, commas in names and Windows paths incl
 test('rejects files that are not hashdeep or lack sha256', () => {
   assert.throws(() => fromHashdeep('hello', { machine: 'x' }), /Not a hashdeep file/);
   assert.throws(() => fromHashdeep('%%%% HASHDEEP-1.0\n%%%% size,md5,filename\n', { machine: 'x' }), /no size or sha256/);
+  assert.throws(() => fromHashdeep(sample + '%%%% HASHDEEP-1.0\n', { machine: 'x' }), /more than one hashdeep run/);
 });
 
 test('an imported drive matches a scanned machine in merge', () => {
@@ -52,7 +55,7 @@ test('import CLI writes a private catalog and a number-only summary', (t) => {
   assert.equal(r.status, 0, r.stderr);
   assert.deepEqual(fs.readdirSync(path.join(base, 'out')).sort(), ['catalog.jsonl', 'summary.json']);
   const summary = JSON.parse(fs.readFileSync(path.join(base, 'out', 'summary.json'), 'utf8'));
-  assert.deepEqual(summary, { tool: 'sweepalome-import', from: 'hashdeep', files: 2, skipped: 1 });
+  assert.deepEqual(summary, { tool: 'sweepalome-import', from: 'hashdeep', files: 2, skipped: 1, repeated: 1 });
   assert.doesNotMatch(fs.readFileSync(path.join(base, 'out', 'summary.json'), 'utf8'), /drive|backup/);
   const bad = spawnSync(process.execPath, [cli, 'import', '--from', 'fclones', '--machine', 'x', '--out', 'o2', 'sums.txt'], { cwd: base, encoding: 'utf8' });
   assert.equal(bad.status, 1);

@@ -93,7 +93,7 @@ If you keep [hashdeep](https://github.com/jessek/hashdeep) checksum files, impor
 sweepalome import --from hashdeep --machine usb-blue --role backup --out ./usb-blue checksums.txt
 ```
 
-The import writes a private `catalog.jsonl` you can pass to `sweepalome merge` with any other catalog.
+The import writes a private `catalog.jsonl` you can pass to `sweepalome merge` with any other catalog. Scan the other machines with `--hash-all`, or their files can't match. hashdeep files don't record hardlinks or skip snapshot folders, so leave `.zfs` and similar folders out when you run hashdeep.
 
 ## How it decides
 

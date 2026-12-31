@@ -19,16 +19,18 @@ const USAGE = `Usage: sweepalome import --from hashdeep --machine <name> --out <
 // hashdeep: "%%%% HASHDEEP-1.0", "%%%% size,<hashes...>,filename", "## comment" lines, then rows.
 // The filename is the last column and may itself contain commas.
 export function fromHashdeep(text, { machine, role = 'unknown' }) {
-  const lines = text.split(/\r?\n/);
-  if (!/^%%%% HASHDEEP-1\.0\s*$/.test(lines[0] || '')) throw new Error('Not a hashdeep file: the first line must be "%%%% HASHDEEP-1.0".');
+  const lines = text.replace(/^\uFEFF/, '').split(/\r?\n/);
+  if (!/^%%%% HASHDEEP-1\.0\s*$/.test(lines[0] || '')) throw new Error('Not a hashdeep file: the first line must be "%%%% HASHDEEP-1.0". Save it as UTF-8, not UTF-16.');
   const cols = /^%%%% (.+)$/.exec(lines[1] || '')?.[1].trim().split(',');
   if (!cols || cols.at(-1) !== 'filename') throw new Error('Missing hashdeep column line.');
   const iSize = cols.indexOf('size'), iSha = cols.indexOf('sha256');
   if (iSize < 0 || iSha < 0) throw new Error('This hashdeep file has no size or sha256 column. Make it with: hashdeep -c sha256 -r <folder>');
   const files = [];
-  let skipped = 0;
+  const seen = new Set();
+  let skipped = 0, repeated = 0;
   for (const line of lines.slice(2)) {
-    if (!line || line.startsWith('#') || line.startsWith('%%%%')) continue;
+    if (line.startsWith('%%%%')) throw new Error('This file holds more than one hashdeep run. Import each run separately.');
+    if (!line || line.startsWith('#')) continue;
     const parts = [];
     let rest = line;
     for (let c = 0; c < cols.length - 1; c++) {
@@ -40,9 +42,13 @@ export function fromHashdeep(text, { machine, role = 'unknown' }) {
     const size = Number(parts[iSize]);
     const hash = (parts[iSha] || '').toLowerCase();
     if (!parts.length || !rest || !Number.isSafeInteger(size) || size < 0 || !/^[0-9a-f]{64}$/.test(hash)) { skipped++; continue; }
-    files.push({ path: rest.replace(/\\/g, '/'), size, mtimeMs: 0, id: `hashdeep:${files.length}`, nlink: 1, role, machine, hash });
+    // hashdeep lists a file twice when folder arguments overlap; one path is one copy.
+    const p = rest.replace(/\\/g, '/');
+    if (seen.has(p)) { repeated++; continue; }
+    seen.add(p);
+    files.push({ path: p, size, mtimeMs: 0, id: `hashdeep:${files.length}`, nlink: 1, role, machine, hash });
   }
-  return { files, skipped };
+  return { files, skipped, repeated };
 }
 
 export function main(argv) {
@@ -61,12 +67,12 @@ export function main(argv) {
   if (!from || !machine || !out || inputs.length !== 1) { process.stdout.write(USAGE); return 2; }
   if (from !== 'hashdeep') throw new Error(`Unknown --from ${from}. Supported: hashdeep`);
   if (!ROLES.includes(role)) throw new Error(`Unknown role ${role}`);
-  const { files, skipped } = fromHashdeep(fs.readFileSync(inputs[0], 'utf8'), { machine, role });
+  const { files, skipped, repeated } = fromHashdeep(fs.readFileSync(inputs[0], 'utf8'), { machine, role });
   const outDir = prepareOutDir(out, []);
   writeCatalog(path.join(outDir, 'catalog.jsonl'), files);
-  const summary = { tool: 'sweepalome-import', from, files: files.length, skipped };
+  const summary = { tool: 'sweepalome-import', from, files: files.length, skipped, repeated };
   fs.writeFileSync(path.join(outDir, 'summary.json'), JSON.stringify(summary, null, 2) + '\n', { flag: 'wx', mode: 0o600 });
-  process.stderr.write(`Imported ${files.length} files${skipped ? `, skipped ${skipped} lines it could not read` : ''}.\n`);
+  process.stderr.write(`Imported ${files.length} files${skipped ? `, skipped ${skipped} lines it could not read` : ''}${repeated ? `, ignored ${repeated} repeated paths` : ''}.\n`);
   return 0;
 }
 
