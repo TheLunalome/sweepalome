@@ -2,9 +2,8 @@
 // Sweepalome scan CLI. Read-only: walks folders, finds duplicates and junk, writes a report into
 // a new folder outside the scanned roots. It never deletes or moves anything.
 //
-import { isDirectRun } from './lib.mjs';
 import fs from 'node:fs';
-import { scan, human, ROLES } from './lib.mjs';
+import { scan, human, ROLES, isDirectRun } from './lib.mjs';
 import { prepareOutDir, writeReport } from './out.mjs';
 
 const HELP = `Usage: sweepalome scan --root <dir> [--role <role>] ... --out <new dir> [options]

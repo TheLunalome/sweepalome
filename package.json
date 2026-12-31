@@ -1,6 +1,6 @@
 {
   "name": "sweepalome",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Read-only storage sweeper for homelabs: catalog every machine and drive, find duplicates across all of them, even offline",
   "private": true,
   "license": "MIT",
@@ -11,7 +11,8 @@
   "bin": {
     "sweepalome": "./src/cli.mjs",
     "sweepalome-scan": "./src/scan.mjs",
-    "sweepalome-merge": "./src/merge.mjs"
+    "sweepalome-merge": "./src/merge.mjs",
+    "sweepalome-import": "./src/import.mjs"
   },
   "files": [
     "src/*.mjs",
