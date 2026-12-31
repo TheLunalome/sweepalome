@@ -2,7 +2,7 @@
 // Sweepalome scan CLI. Read-only: walks folders, finds duplicates and junk, writes a report into
 // a new folder outside the scanned roots. It never deletes or moves anything.
 //
-import { pathToFileURL } from 'node:url';
+import { isDirectRun } from './lib.mjs';
 import fs from 'node:fs';
 import { scan, human, ROLES } from './lib.mjs';
 import { prepareOutDir, writeReport } from './out.mjs';
@@ -62,6 +62,6 @@ export async function main(argv) {
   return report.totals.errors || report.totals.changed ? 3 : 0;
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (isDirectRun(import.meta.url)) {
   main(process.argv.slice(2)).then((c) => { process.exitCode = c; }, (e) => { process.stderr.write(`sweepalome: ${e.message}\n`); process.exitCode = 1; });
 }

@@ -3,7 +3,7 @@
 // more than one of them (matched by size and full hash). Read-only; writes merge.json and merge.md
 // into a new folder, or just numeric totals with --summary-only.
 //
-import { pathToFileURL } from 'node:url';
+import { isDirectRun } from './lib.mjs';
 import { literal } from './out.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -26,7 +26,10 @@ export function renderMerge(m) {
   return L.join('\n') + '\n';
 }
 
+const USAGE = 'Usage: sweepalome merge --out <new dir> [--summary-only] [--rules rules.json] catalog.jsonl ...\n';
+
 export function main(argv) {
+  if (argv.includes('--help') || argv.includes('-h')) { process.stdout.write(USAGE); return 0; }
   let out = '', rulesFile = '';
   let summaryOnly = false;
   const files = [];
@@ -37,7 +40,7 @@ export function main(argv) {
     else if (argv[i].startsWith('--')) throw new Error('Unknown merge option');
     else files.push(argv[i]);
   }
-  if (!out || files.length < 1) { process.stdout.write('Usage: sweepalome merge --out <new dir> [--summary-only] [--rules rules.json] catalog.jsonl ...\n'); return 2; }
+  if (!out || files.length < 1) { process.stdout.write(USAGE); return 2; }
   const rules = rulesFile ? JSON.parse(fs.readFileSync(rulesFile, 'utf8')) : {};
   const labels = new Set();
   const rows = files.flatMap(file => {
@@ -67,6 +70,6 @@ export function main(argv) {
   return 0;
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (isDirectRun(import.meta.url)) {
   try { process.exitCode = main(process.argv.slice(2)); } catch (e) { process.stderr.write(`sweepalome: ${e.message}\n`); process.exitCode = 1; }
 }

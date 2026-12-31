@@ -18,7 +18,7 @@ Duplicate finders like czkawka, dupeGuru and fclones are great when every disk i
 | Number-only reports by default, private detailed reports only when you ask | Ships |
 | Roles (primary, media, backup, downloads, scratch) and keep rules | Ships |
 | Hardlink aware, skips snapshot and trash folders, optional reflink check on Linux | Ships |
-| One download per platform, no install needed | Ships |
+| One download each for Windows, Apple Silicon Macs and Linux (x64 and arm64), no install needed | Ships |
 
 ## What's planned
 
@@ -36,7 +36,7 @@ Nothing on this list ships until it's in a release. Cleanup will always stay som
 
 ## Install
 
-Download the file for your system from [Releases](../../releases), unpack it and run `sweepalome`. The builds aren't code-signed yet, so Windows SmartScreen and macOS Gatekeeper may warn the first time.
+Download the file for your system from [Releases](../../releases), unpack it and run `sweepalome`. Intel Macs can run from source for now. The builds aren't code-signed yet, so Windows SmartScreen and macOS Gatekeeper may warn the first time.
 
 Or run from source with Node.js 22 or newer. No packages to install:
 

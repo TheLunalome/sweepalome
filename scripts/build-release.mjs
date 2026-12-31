@@ -20,7 +20,8 @@ const name = `sweepalome-${pkg.version}-${os}-${process.arch}`;
 const dist = path.join(root, 'dist');
 const stage = path.join(dist, name);
 const exe = path.join(stage, process.platform === 'win32' ? 'sweepalome.exe' : 'sweepalome');
-const run = (cmd, args) => execFileSync(cmd, args, { cwd: root, stdio: 'inherit', shell: process.platform === 'win32' });
+// npx is a .cmd file on Windows and needs a shell there; everything else runs without one.
+const run = (cmd, args) => execFileSync(cmd, args, { cwd: root, stdio: 'inherit', shell: cmd === 'npx' && process.platform === 'win32' });
 
 fs.rmSync(stage, { recursive: true, force: true });
 fs.mkdirSync(stage, { recursive: true });
@@ -60,7 +61,8 @@ const check = execFileSync(exe, ['--version'], { encoding: 'utf8' }).trim();
 if (check !== pkg.version) throw new Error(`Built binary reports ${check}, expected ${pkg.version}`);
 const archive = process.platform === 'win32' ? `${name}.zip` : `${name}.tar.gz`;
 fs.rmSync(path.join(dist, archive), { force: true });
-if (process.platform === 'win32') execFileSync('powershell', ['-NoProfile', '-Command', `Compress-Archive -Path '${name}' -DestinationPath '${archive}'`], { cwd: dist, stdio: 'inherit' });
-else execFileSync('tar', ['-czf', archive, name], { cwd: dist, stdio: 'inherit' });
+// Windows' own bsdtar writes a zip with forward-slash entries that unpack anywhere.
+const tar = process.platform === 'win32' ? path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'tar.exe') : 'tar';
+execFileSync(tar, process.platform === 'win32' ? ['-a', '-cf', archive, name] : ['-czf', archive, name], { cwd: dist, stdio: 'inherit' });
 for (const f of [bundle, config, blob]) fs.rmSync(f, { force: true });
 console.log(`Built dist/${archive}`);

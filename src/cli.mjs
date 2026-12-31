@@ -2,7 +2,7 @@
 // One entry point for the scan and merge commands, used by `npx` and the release downloads.
 // Read-only like the commands it runs: it never deletes, moves or links files.
 import fs from 'node:fs';
-import { pathToFileURL } from 'node:url';
+import { isDirectRun } from './lib.mjs';
 import { main as scanMain } from './scan.mjs';
 import { main as mergeMain } from './merge.mjs';
 
@@ -39,7 +39,7 @@ export async function main(argv) {
 }
 
 const direct = typeof __SWEEPALOME_VERSION__ !== 'undefined'
-  || (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href);
+  || (isDirectRun(import.meta.url));
 if (direct) {
   Promise.resolve().then(() => main(process.argv.slice(2))).then(
     (c) => { process.exitCode = c; },
