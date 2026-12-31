@@ -43,7 +43,7 @@ export function fromHashdeep(text, { machine, role = 'unknown' }) {
     const hash = (parts[iSha] || '').toLowerCase();
     if (!parts.length || !rest || !Number.isSafeInteger(size) || size < 0 || !/^[0-9a-f]{64}$/.test(hash)) { skipped++; continue; }
     // hashdeep lists a file twice when folder arguments overlap; one path is one copy.
-    const p = rest.replace(/\\/g, '/');
+    const p = path.posix.normalize(rest.replace(/\\/g, '/')).replace(/^([a-z]):/, (m, d) => d.toUpperCase() + ':');
     if (seen.has(p)) { repeated++; continue; }
     seen.add(p);
     files.push({ path: p, size, mtimeMs: 0, id: `hashdeep:${files.length}`, nlink: 1, role, machine, hash });

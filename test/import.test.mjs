@@ -32,6 +32,13 @@ test('hashdeep rows become catalog files, commas in names and Windows paths incl
   assert.notEqual(files[0].id, files[1].id);
 });
 
+test('one file written two ways by hashdeep counts once', () => {
+  const rows = [`5,${H('3')},./usb/x.jpg`, `5,${H('3')},usb/x.jpg`, `6,${H('4')},c:\\a\\y.jpg`, `6,${H('4')},C:/a/y.jpg`];
+  const { files, repeated } = fromHashdeep(['%%%% HASHDEEP-1.0', '%%%% size,sha256,filename', ...rows].join('\n'), { machine: 'x' });
+  assert.deepEqual(files.map((f) => f.path), ['usb/x.jpg', 'C:/a/y.jpg']);
+  assert.equal(repeated, 2);
+});
+
 test('rejects files that are not hashdeep or lack sha256', () => {
   assert.throws(() => fromHashdeep('hello', { machine: 'x' }), /Not a hashdeep file/);
   assert.throws(() => fromHashdeep('%%%% HASHDEEP-1.0\n%%%% size,md5,filename\n', { machine: 'x' }), /no size or sha256/);
