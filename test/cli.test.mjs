@@ -115,13 +115,13 @@ test('single entry point runs scan and merge and reports its version', t => {
 
 test('runs through a symlinked bin, as npm installs it, and merge has --help', t => {
   const { base } = sample(t);
+  const h = spawnSync(process.execPath, [fileURLToPath(new URL('../src/cli.mjs', import.meta.url)), 'merge', '--help'], { encoding: 'utf8' });
+  assert.equal(h.status, 0);
+  assert.match(h.stdout, /Usage: sweepalome merge/);
   if (process.platform === 'win32') return;
   const link = path.join(base, 'sweepalome-link.mjs');
   fs.symlinkSync(fileURLToPath(new URL('../src/cli.mjs', import.meta.url)), link);
   const v = spawnSync(process.execPath, [link, '--version'], { encoding: 'utf8' });
   assert.equal(v.status, 0, v.stderr);
   assert.match(v.stdout, /^\d+\.\d+\.\d+/);
-  const h = spawnSync(process.execPath, [fileURLToPath(new URL('../src/cli.mjs', import.meta.url)), 'merge', '--help'], { encoding: 'utf8' });
-  assert.equal(h.status, 0);
-  assert.match(h.stdout, /Usage: sweepalome merge/);
 });

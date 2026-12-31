@@ -12,6 +12,8 @@
 !src/lib.mjs
 !src/out.mjs
 !src/cli.mjs
+!src/import.mjs
+!test/import.test.mjs
 !scripts/
 !scripts/build-release.mjs
 !test/

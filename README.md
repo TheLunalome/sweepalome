@@ -8,7 +8,7 @@
 
 Duplicate finders like czkawka, dupeGuru and fclones are great when every disk is plugged in at once. A homelab isn't like that. Files are spread over a NAS, a Proxmox host, two laptops and a box of USB drives, and some of them are offline most of the time. Sweepalome gives each place a small catalog, and you compare the catalogs whenever you like.
 
-## What works today (v0.2)
+## What works today (v0.3)
 
 | Feature | Status |
 |---|---|
@@ -18,6 +18,7 @@ Duplicate finders like czkawka, dupeGuru and fclones are great when every disk i
 | Number-only reports by default, private detailed reports only when you ask | Ships |
 | Roles (primary, media, backup, downloads, scratch) and keep rules | Ships |
 | Hardlink aware, skips snapshot and trash folders, optional reflink check on Linux | Ships |
+| Import hashdeep checksum files you already keep, so old drives join the comparison without a rescan | Ships (v0.3) |
 | One download each for Windows, Apple Silicon Macs and Linux (x64 and arm64), no install needed | Ships |
 
 ## What's planned
@@ -29,7 +30,7 @@ Shaped by what people ask for on r/homelab, r/DataHoarder, r/selfhosted and the 
 3. **Offline storage check-in:** when a drive or machine comes back online, scan it and update its catalog automatically.
 4. **Only-copy report:** files that exist in just one place, so you know what has no backup.
 5. **Similar photos and videos** using czkawka's engines, not a homemade one.
-6. **Import results** from fclones and czkawka.
+6. **More checksum formats** such as `sha256sum` with sizes and rhash. fclones and czkawka results can't be imported as catalogs, because both skip hashing files whose size is unique on that machine, so those files could never match another drive.
 7. **Web dashboard** with one view of every catalog.
 
 Nothing on this list ships until it's in a release. Cleanup will always stay something you do yourself, after review.
@@ -83,6 +84,16 @@ sweepalome merge --summary-only --out ./totals nas/catalog.jsonl usb-blue/catalo
 ```
 
 This writes only `summary.json`: counts of machines, files, unhashed files above the size threshold, duplicate groups and groups spanning machines, plus estimated reclaimable bytes. If `unhashed` is above zero, the comparison may have missed matches. Check scan errors and use `--hash-all` on every scan.
+
+## Already hashed your drives?
+
+If you keep [hashdeep](https://github.com/jessek/hashdeep) checksum files, import them instead of rescanning. The file needs size and sha256 columns, which `hashdeep -c sha256 -r` writes.
+
+```sh
+sweepalome import --from hashdeep --machine usb-blue --role backup --out ./usb-blue checksums.txt
+```
+
+The import writes a private `catalog.jsonl` you can pass to `sweepalome merge` with any other catalog.
 
 ## How it decides
 

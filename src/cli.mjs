@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import { isDirectRun } from './lib.mjs';
 import { main as scanMain } from './scan.mjs';
 import { main as mergeMain } from './merge.mjs';
+import { main as importMain } from './import.mjs';
 
 /* global __SWEEPALOME_VERSION__ */
 export function version() {
@@ -19,6 +20,7 @@ Commands:
   scan     catalog folders or a drive and report duplicates (run "sweepalome scan --help")
   merge    compare saved catalogs offline, even after the drives are unplugged
            (run "sweepalome merge --help")
+  import   turn a hashdeep checksum file into a catalog you can merge (run "sweepalome import --help")
 
 Options:
   --help, -h     show this help
@@ -31,6 +33,7 @@ export async function main(argv) {
   const [cmd, ...rest] = argv;
   if (cmd === 'scan') return scanMain(rest);
   if (cmd === 'merge') return mergeMain(rest);
+  if (cmd === 'import') return importMain(rest);
   if (cmd === '--version' || cmd === '-v') { process.stdout.write(version() + '\n'); return 0; }
   process.stdout.write(HELP);
   if (!cmd || cmd === '--help' || cmd === '-h' || cmd === 'help') return 0;
