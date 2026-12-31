@@ -7,7 +7,7 @@ import fs from 'node:fs';
 import { scan, human, ROLES } from './lib.mjs';
 import { prepareOutDir, writeReport } from './out.mjs';
 
-const HELP = `Usage: node src/scan.mjs --root <dir> [--role <role>] ... --out <new dir> [options]
+const HELP = `Usage: sweepalome scan --root <dir> [--role <role>] ... --out <new dir> [options]
 
   --root <dir>        folder to scan (repeat for more)
   --role <role>       role of the root just before it: ${ROLES.join(', ')}

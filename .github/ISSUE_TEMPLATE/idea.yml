@@ -1,0 +1,21 @@
+name: Feature idea
+description: Something you want Sweepalome to do in your homelab
+labels: [idea]
+body:
+  - type: textarea
+    id: setup
+    attributes:
+      label: Your setup
+      description: For example "Unraid array, a Synology NAS, two laptops and four USB backup drives"
+    validations:
+      required: true
+  - type: textarea
+    id: want
+    attributes:
+      label: What you want to find out or do
+    validations:
+      required: true
+  - type: textarea
+    id: today
+    attributes:
+      label: What you use today, and where it falls short

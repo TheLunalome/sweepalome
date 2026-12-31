@@ -1,0 +1,32 @@
+name: Bug report
+description: Something didn't work as described
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: "Please don't attach real catalogs or `--details` reports. They contain your file names. A small synthetic example is perfect."
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: Output of `sweepalome --version`
+    validations:
+      required: true
+  - type: input
+    id: platform
+    attributes:
+      label: Platform
+      description: For example Windows 11, macOS 15, Unraid 7, Ubuntu 24.04
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what you expected
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Command and steps to reproduce
+      render: shell

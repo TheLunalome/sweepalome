@@ -37,7 +37,7 @@ export function main(argv) {
     else if (argv[i].startsWith('--')) throw new Error('Unknown merge option');
     else files.push(argv[i]);
   }
-  if (!out || files.length < 1) { process.stdout.write('Usage: node src/merge.mjs --out <new dir> [--summary-only] [--rules rules.json] catalog.jsonl ...\n'); return 2; }
+  if (!out || files.length < 1) { process.stdout.write('Usage: sweepalome merge --out <new dir> [--summary-only] [--rules rules.json] catalog.jsonl ...\n'); return 2; }
   const rules = rulesFile ? JSON.parse(fs.readFileSync(rulesFile, 'utf8')) : {};
   const labels = new Set();
   const rows = files.flatMap(file => {

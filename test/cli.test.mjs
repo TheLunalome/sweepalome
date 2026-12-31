@@ -98,3 +98,17 @@ test('merge summary reports coverage without writing private details', t => {
   assert.equal(data.groups, 1);
   assert.equal(data.crossMachine, 1);
 });
+
+test('single entry point runs scan and merge and reports its version', t => {
+  const { root, base, run } = sample(t);
+  const pkg = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
+  const v = run('cli', '--version');
+  assert.equal(v.status, 0, v.stderr);
+  assert.equal(v.stdout.trim(), pkg.version);
+  assert.equal(run('cli', 'unknown-command').status, 2);
+  const s = run('cli', 'scan', '--root', root, '--out', 'one', '--machine', 'a', '--details', '--hash-all');
+  assert.equal(s.status, 0, s.stderr);
+  const m = run('cli', 'merge', '--summary-only', '--out', 'totals', path.join(base, 'one', 'catalog.jsonl'));
+  assert.equal(m.status, 0, m.stderr);
+  assert.deepEqual(fs.readdirSync(path.join(base, 'totals')), ['summary.json']);
+});

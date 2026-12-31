@@ -1,51 +1,113 @@
 # Sweepalome
 
-Find identical files across directories or computers without deleting, moving or linking them. Scan locally, then compare catalogs offline. Requires Node.js 22 or newer. No package installation or network service is needed.
+**Sweep your whole homelab for storage.** Catalog every server, desktop, NAS share and backup drive, then see every copy of every file across all of them, even drives that sit in a drawer. Read-only: Sweepalome never deletes, moves or links anything.
+
+![Two drives scanned separately, compared after both were unplugged](docs/demo.gif)
+
+## Why
+
+Duplicate finders like czkawka, dupeGuru and fclones are great when every disk is plugged in at once. A homelab isn't like that. Files are spread over a NAS, a Proxmox host, two laptops and a box of USB drives, and some of them are offline most of the time. Sweepalome gives each place a small catalog, and you compare the catalogs whenever you like.
+
+## What works today (v0.2)
+
+| Feature | Status |
+|---|---|
+| Read-only scan of any folders, drives or mounted shares on Windows, macOS and Linux | Ships |
+| Per-machine or per-drive catalogs with full SHA-256 hashes | Ships |
+| Compare catalogs offline, across machines and unplugged drives | Ships |
+| Number-only reports by default, private detailed reports only when you ask | Ships |
+| Roles (primary, media, backup, downloads, scratch) and keep rules | Ships |
+| Hardlink aware, skips snapshot and trash folders, optional reflink check on Linux | Ships |
+| One download per platform, no install needed | Ships |
+
+## What's planned
+
+Shaped by what people ask for on r/homelab, r/DataHoarder, r/selfhosted and the Unraid forums. Built on existing open-source tools wherever one already does the job. [Tell us what you want](../../issues/new/choose).
+
+1. **Docker image** for Unraid, TrueNAS, Synology and Proxmox hosts.
+2. **Find storage across your network:** list the shares, pools and mounted drives on each host (ZFS, Btrfs, mergerfs, Unraid arrays, SMB and NFS) so nothing gets missed.
+3. **Offline storage check-in:** when a drive or machine comes back online, scan it and update its catalog automatically.
+4. **Only-copy report:** files that exist in just one place, so you know what has no backup.
+5. **Similar photos and videos** using czkawka's engines, not a homemade one.
+6. **Import results** from fclones and czkawka.
+7. **Web dashboard** with one view of every catalog.
+
+Nothing on this list ships until it's in a release. Cleanup will always stay something you do yourself, after review.
+
+## Install
+
+Download the file for your system from [Releases](../../releases), unpack it and run `sweepalome`. The builds aren't code-signed yet, so Windows SmartScreen and macOS Gatekeeper may warn the first time.
+
+Or run from source with Node.js 22 or newer. No packages to install:
+
+```sh
+git clone https://github.com/TheLunalome/sweepalome
+cd sweepalome
+node src/cli.mjs --help
+```
 
 ## First scan
 
-From this folder, run the following against a directory you control. Use a new output directory outside the scan.
+Point it at a folder you control and pick a new output folder outside it.
 
 ```sh
-node src/scan.mjs --root ./test --out ../sample-summary
+sweepalome scan --root ./photos --out ../first-scan
 ```
 
-Open `summary.json` for file and byte counts, read errors, changes during hashing, duplicate groups and estimated bytes to review. This default output contains numbers only. Use `--details` to also create **private** reports with absolute paths, device labels and fingerprints. See [data handling](SECURITY.md).
+Open `first-scan/summary.json` for file and byte counts, read errors, duplicate groups and bytes worth reviewing. This default report holds numbers only. Add `--details` for **private** reports with paths, device labels and hashes. See [data handling](SECURITY.md).
 
-## Compare two machines
+## Compare machines and offline drives
 
-On each machine, choose a unique alias and use `--details --hash-all`. Copy only the catalogs to a trusted computer for the last command. Here the two scans use local sample directories.
+Scan each machine or drive with its own name, `--details` and `--hash-all`. Each scan writes a `catalog.jsonl`. Copy the catalogs to one trusted computer and merge them. The drives don't need to be connected for the merge.
 
 ```sh
-node src/scan.mjs --root ./library --role primary --out ./left --machine left --details --hash-all
-node src/scan.mjs --root ./archive --role backup --out ./right --machine right --details --hash-all
-node src/merge.mjs --out ./comparison left/catalog.jsonl right/catalog.jsonl
+sweepalome scan --root /mnt/nas/photos --role primary --machine nas --details --hash-all --out ./nas
 ```
 
-The merge writes private `merge.md` and `merge.json`. Use one recent catalog per machine. Separate aliases for one physical disk inflate totals. Ordinary scans skip hashing unique sizes, so those files cannot match across machines without `--hash-all`.
+```sh
+sweepalome scan --root E:\ --role backup --machine usb-blue --details --hash-all --out .\usb-blue
+```
+
+```sh
+sweepalome merge --out ./comparison nas/catalog.jsonl usb-blue/catalog.jsonl
+```
+
+The merge writes private `merge.md` and `merge.json`. Use one recent catalog per machine or drive. Two names for one physical disk inflate the totals. Ordinary scans skip hashing files with a unique size, so those can't match across catalogs without `--hash-all`.
 
 ### Compare totals without saving paths
 
-To check how many duplicate groups span machines before making a detailed report, run this command in place of the last command above.
+To see how many duplicate groups span machines before you make a detailed report, add `--summary-only` to the merge:
 
 ```sh
-node src/merge.mjs --summary-only --out ./totals left/catalog.jsonl right/catalog.jsonl
+sweepalome merge --summary-only --out ./totals nas/catalog.jsonl usb-blue/catalog.jsonl
 ```
 
-This writes only `summary.json`. It contains counts of machines, files, unhashed files above the size threshold, duplicate groups and groups spanning machines, plus estimated reclaimable bytes. If `unhashed` is positive, the comparison may have missed matches. Check scan errors and use `--hash-all` on both machines. Keep the input catalogs private.
+This writes only `summary.json`: counts of machines, files, unhashed files above the size threshold, duplicate groups and groups spanning machines, plus estimated reclaimable bytes. If `unhashed` is above zero, the comparison may have missed matches. Check scan errors and use `--hash-all` on every scan.
 
-## How to interpret results
+## How it decides
 
-- The scanner groups files by size, compares the beginning and end of large candidates, then requires equal full SHA-256 hashes. Empty files are skipped by default. Hardlinks to a single inode count as one copy.
-- Pass `--rules rules.example.json` to use [example rules](rules.example.json). Globs match absolute paths case-insensitively. Use forward slashes and `**/` for any number of directories. `skip` excludes entries, `protect` and `keepCopies` preserve copies in the recommendations, and `prefer` helps select a keeper.
-- A backup role or a protected path can still be scanned and hashed. Never use protection rules to hide sensitive content. Select only folders you want read.
-- The default traversal skips symlinks, special files, common snapshot and trash folders and other filesystems. Some rebuildable folders are counted separately. On Linux, `--probe-reflinks` optionally invokes filefrag. Shared blocks, sparse files, compression and external links can change actual disk savings.
-- All recommendations require review. Verify independent backups and file metadata before taking any action. The scanner never acts on a recommendation.
+- Files are grouped by size, large candidates are compared by their first and last bytes, then every match needs equal full SHA-256 hashes. Empty files are skipped by default. Hardlinks to one inode count as one copy.
+- `--rules rules.example.json` loads [example rules](rules.example.json). Globs match absolute paths, ignore case, use forward slashes and `**/` for any depth. `skip` leaves entries out, `protect` and `keepCopies` keep copies in the advice, and `prefer` helps pick the copy to keep.
+- Backup roles and protected paths are still read and hashed. Don't use rules to hide sensitive content; only point Sweepalome at folders you want read.
+- Symlinks, special files, snapshot and trash folders and other filesystems are skipped by default. Rebuildable folders are counted separately. On Linux, `--probe-reflinks` asks `filefrag` whether copies already share blocks. Shared blocks, sparse files and compression can change real savings.
+- Every result is advice to review. Check your backups and file details before you act. Sweepalome never acts on its own advice.
 
-Run `node src/scan.mjs --help` for tuning. A scan exits 0 on success, 1 on a fatal error, 2 on missing arguments or 3 when files changed during hashing or read errors were recorded. Use a fresh output folder for each run.
+Run `sweepalome scan --help` for tuning. A scan exits 0 on success, 1 on a fatal error, 2 on missing arguments, or 3 when files changed while hashing or read errors were recorded. Use a new output folder for each run.
 
-## Development
+## How it compares
 
-Run `node --test` from this directory. The suite uses synthetic files, hardlinks and directory links. Contributions should include a regression test and preserve read-only scanning. Local source distributions work without npm publishing.
+| | Sweepalome | czkawka | dupeGuru | fclones |
+|---|---|---|---|---|
+| Compare drives that are offline | Yes, via saved catalogs | No | No | No |
+| Merge saved catalogs from many machines | Yes | No | No | No |
+| Similar images | Planned (via czkawka) | Yes | Yes | No |
+| Deletes or links files | Never | Yes, on request | Yes, on request | Yes, on request |
+| GUI | Planned | Yes | Yes | No |
+
+Use czkawka or dupeGuru when everything is on one machine and you want a GUI today. Use Sweepalome when your storage is spread out.
+
+## Contributing
+
+Bug reports, ideas and pull requests are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md). Never attach a real catalog or detailed report to a public issue; they contain your file names.
 
 MIT license.
