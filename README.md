@@ -1,20 +1,65 @@
 # Sweepalome
 
-**Find duplicates across drives you never plug in together.** Scan one drive, unplug it, and scan the next. Compare the saved catalogs offline. Sweepalome never deletes, moves or links your files.
+**Find every copy of every file across your homelab, even on drives that are unplugged.** Scan each server, PC, NAS share or USB drive once. Compare the saved catalogs whenever you like. Sweepalome only reads: it never deletes, moves or links a file.
 
-[Try the three-drive demo](https://thelunalome.github.io/sweepalome/) · [Download v1.0.0](https://github.com/TheLunalome/sweepalome/releases/tag/v1.0.0) · [Get the offline viewer](https://github.com/TheLunalome/sweepalome/releases/download/v1.0.0/Sweepalome.html)
+[![Tests](https://github.com/TheLunalome/sweepalome/actions/workflows/test.yml/badge.svg)](https://github.com/TheLunalome/sweepalome/actions/workflows/test.yml)
+[![Release](https://img.shields.io/github/v/release/TheLunalome/sweepalome)](https://github.com/TheLunalome/sweepalome/releases/latest)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
-![Sweepalome sample report showing three unplugged drives and renamed copies of a movie](docs/preview.png)
+**[Try the live demo](https://thelunalome.github.io/sweepalome/)** (runs in your browser, nothing uploads) · **[Download](https://github.com/TheLunalome/sweepalome/releases/latest)** · [Roadmap](ROADMAP.md)
 
-## Try it in a minute
+![Two drives scanned separately, then compared after one was unplugged](docs/demo.gif)
 
-Open [Sweepalome](https://thelunalome.github.io/sweepalome/) or the downloaded HTML file and choose **Try the three-drive demo**. Mark Vault as a backup. The estimate drops from 16 GiB to 8 GiB because you supplied the intent. No files change.
+## Quick start
 
-For small folders, choose **Scan a folder**. Give each drive a unique label. Save each snapshot outside the scanned folder before closing. **Add saved catalogs** brings it back later. Check **Backup drive** only for a dedicated backup. Browser scans count paths separately and cannot identify hardlinks. Limits are 2,000 files and 512 MiB per scan, 64 MiB per file.
+1. **Download** the file for your system from [the latest release](https://github.com/TheLunalome/sweepalome/releases/latest) and unpack it. There's nothing to install. Run the commands below from the unpacked folder as `./sweepalome` (`.\sweepalome.exe` on Windows), or put it on your PATH.
+2. **Scan each drive** with its own name, while it's plugged in:
 
-For a quick comparison, choose **Try two files**. Make a copy of a small file, rename it and select both versions. Compare the fingerprints, then try changing one byte. The browser reads up to 64 MiB per file locally. Use the CLI for larger collections and hardlink detection.
+```sh
+sweepalome scan --root /mnt/nas/photos --machine nas --hash-all --details --out ./nas
+```
 
-**Open catalogs** reads one detailed `merge.json` or several `catalog.jsonl` files selected together, up to 32 MiB combined. Use a different machine label for every drive and a single snapshot per label. See [the offline example](docs/offline.md). The sample is fictional. File contents, names and fingerprints stay in your browser. Close the tab when finished and keep paths and fingerprints out of public screenshots.
+```sh
+sweepalome scan --root /media/usb-blue --machine usb-blue --role backup --hash-all --details --out ./usb-blue
+```
+
+3. **Unplug the drive and compare** the catalogs later:
+
+```sh
+sweepalome merge --out ./comparison nas/catalog.jsonl usb-blue/catalog.jsonl
+```
+
+Open `comparison/merge.md`, or open the catalogs in the [browser viewer](https://thelunalome.github.io/sweepalome/) with **Open catalogs**.
+
+### First run on macOS or Windows
+
+The downloads aren't code-signed yet.
+
+- **macOS:** if Gatekeeper blocks it, clear the download flag once:
+
+```sh
+xattr -d com.apple.quarantine ./sweepalome
+```
+
+- **Windows:** if SmartScreen warns, choose **More info**, then **Run anyway**. Check the zip against `SHA256SUMS.txt` from the release first:
+
+```powershell
+Get-FileHash .\sweepalome-1.0.0-windows-x64.zip -Algorithm SHA256
+```
+
+## Safe by design
+
+- **Read-only.** Scans open files for reading only. Nothing is deleted, moved, renamed or linked, ever. Every result is advice for you to review.
+- **Private by default.** A plain scan writes numbers only. Paths, drive labels and hashes appear only with `--details`, in new private files (mode 0600 on Linux and macOS).
+- **Nothing leaves your machine.** No telemetry, no uploads, no account. The browser viewer works offline from one HTML file.
+- **Backups stay backups.** Mark a drive with `--role backup` and its copies are counted as intended, not as waste.
+- **Checked releases.** Every release ships SHA-256 checksums and GitHub build provenance, and every push runs a secret scan.
+
+## Browser version
+
+Open the [live page](https://thelunalome.github.io/sweepalome/) or the `Sweepalome.html` file from a release and choose **Try the three-drive demo**. Mark Vault as a backup and the estimate drops from 16 GiB to 8 GiB, because you told it which copy is intentional.
+
+**Scan a folder** works for small folders (up to 2,000 files and 512 MiB per scan). **Try two files** checks whether two files are identical. **Open catalogs** reads CLI catalogs or a `merge.json`, up to 32 MiB. Everything stays in your browser. Use the CLI for whole drives and hardlink detection. More in [the offline example](docs/offline.md).
 
 ## Why
 
@@ -44,20 +89,32 @@ Shaped by what people ask for on r/homelab, r/DataHoarder, r/selfhosted and the 
 4. **Only-copy report:** files that exist in just one place, so you know what has no backup.
 5. **Similar photos and videos** using czkawka's engines, not a homemade one.
 6. **More checksum formats** such as `sha256sum` with sizes and rhash. fclones and czkawka results can't be imported as catalogs, because both skip hashing files whose size is unique on that machine, so those files could never match another drive.
-7. **Web dashboard** with one view of every catalog.
+7. **Dashboard** that keeps every catalog in one place over time (the browser viewer already opens several at once).
 
 Nothing on this list ships until it's in a release. Cleanup will always stay something you do yourself, after review.
 
-## Install
+## Docker (Unraid, TrueNAS, Synology, Proxmox)
 
-Download the file for your system from [Releases](https://github.com/TheLunalome/sweepalome/releases), unpack it and run `sweepalome`. Intel Macs can run from source for now. The builds aren't code-signed yet, so Windows SmartScreen and macOS Gatekeeper may warn the first time.
+From the next release, an image for amd64 and arm64 is published at `ghcr.io/thelunalome/sweepalome`. Make an `out` folder first, then mount your data read-only:
 
-Or run from source with Node.js 22 or newer. No packages to install:
+```sh
+mkdir -p out
+```
+
+```sh
+docker run --rm --user "$(id -u):$(id -g)" -v /mnt/user:/data:ro -v "$PWD/out:/out" ghcr.io/thelunalome/sweepalome scan --root /data --machine unraid --hash-all --details --out /out/scan
+```
+
+## Run from source
+
+Intel Macs and anyone who prefers source can run it with Node.js 22 or newer. No packages to install:
 
 ```sh
 git clone https://github.com/TheLunalome/sweepalome
-cd sweepalome
-node src/cli.mjs --help
+```
+
+```sh
+cd sweepalome && node src/cli.mjs --help
 ```
 
 ## First scan
@@ -126,12 +183,12 @@ Run `sweepalome scan --help` for tuning. A scan exits 0 on success, 1 on a fatal
 | Merge saved catalogs from many machines | Yes | No | No | No |
 | Similar images | Planned (via czkawka) | Yes | Yes | No |
 | Deletes or links files | Never | Yes, on request | Yes, on request | Yes, on request |
-| GUI | Planned | Yes | Yes | No |
+| GUI | Browser viewer | Yes | Yes | No |
 
 Use czkawka or dupeGuru when everything is on one machine and you want a GUI today. Use Sweepalome when your storage is spread out.
 
 ## Contributing
 
-Bug reports, ideas and pull requests are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md). Never attach a real catalog or detailed report to a public issue; they contain your file names.
+Bug reports, ideas and pull requests are welcome. Good first issues are labelled `good first issue`. See the [roadmap](ROADMAP.md) for what's next. See [CONTRIBUTING.md](CONTRIBUTING.md). Never attach a real catalog or detailed report to a public issue; they contain your file names.
 
 MIT license.
