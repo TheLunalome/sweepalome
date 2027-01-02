@@ -1,6 +1,6 @@
 # Roadmap
 
-Sweepalome's promise stays the same at every step: it only reads, and you decide what to do with the results.
+Sweepalome's promise stays the same at every step: scans only read, and nothing moves unless you confirm it, with undo.
 
 What comes next is shaped by what homelab and data-hoarding users ask for. [Open an idea](https://github.com/TheLunalome/sweepalome/issues/new?template=idea.yml) or add a thumbs-up to an existing one; the most-wanted items move up.
 
@@ -13,6 +13,8 @@ What comes next is shaped by what homelab and data-hoarding users ask for. [Open
 - Browser viewer: demo, small folder scans, two-file check and catalog comparison, all local
 
 ## Next
+
+0. **Cleanup settings:** opt-in options for backups, file types and folders, keep rules, with safe defaults.
 
 1. **Docker image** for Unraid, TrueNAS, Synology and Proxmox hosts, with drives mounted read-only.
 2. **Only-copy report:** files that exist in one place only, so you can see what has no backup.
@@ -28,5 +30,5 @@ What comes next is shaped by what homelab and data-hoarding users ask for. [Open
 
 ## Not planned
 
-- Deleting, moving or hardlinking files. Cleanup stays with you, after review.
+- Automatic or unattended deletion. Cleanup always needs your typed confirmations.
 - Cloud uploads, accounts or telemetry.
