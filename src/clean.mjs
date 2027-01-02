@@ -125,7 +125,22 @@ async function moveFile(from, to, hash) {
 
 const batchId = () => new Date().toISOString().replace(/[-:]/g, '').replace(/\..+/, '') + '-' + crypto.randomBytes(3).toString('hex');
 
-export async function applyPlan(plan, { quarantine, log = () => {} }) {
+export const ACTIONS = ['quarantine', 'hardlink', 'reflink'];
+
+// Makes a hardlink or reflink of the keeper at a temporary name beside the copy, and checks it.
+async function makeLink(action, keeper, beside, hash) {
+  const tmp = path.join(path.dirname(beside), `.sweepalome-link-${crypto.randomBytes(4).toString('hex')}`);
+  if (action === 'hardlink') fs.linkSync(keeper, tmp);
+  else fs.copyFileSync(keeper, tmp, fs.constants.COPYFILE_EXCL | fs.constants.COPYFILE_FICLONE_FORCE);
+  if ((await fullHash(tmp)).hash !== hash) { fs.rmSync(tmp, { force: true }); throw new Error(`Link check failed beside ${beside}`); }
+  return tmp;
+}
+
+// action "quarantine" moves each copy into quarantine. "hardlink" and "reflink" also put a link to the
+// keeper where the copy was, so every path keeps working. The original stays in quarantine either way,
+// so restore still works, and the space comes back when you purge.
+export async function applyPlan(plan, { quarantine, action = 'quarantine', log = () => {} }) {
+  if (!ACTIONS.includes(action)) throw new Error(`Unknown action ${action}. Use ${ACTIONS.join(', ')}.`);
   const root = checkQuarantine(quarantine, plan.roots || []);
   fs.mkdirSync(root, { recursive: true, mode: 0o700 });
   if (!occupied(path.join(root, QUARANTINE_MARKER))) fs.writeFileSync(path.join(root, QUARANTINE_MARKER), 'Sweepalome quarantine. Scans skip this folder.\n', { flag: 'wx' });
@@ -146,21 +161,39 @@ export async function applyPlan(plan, { quarantine, log = () => {} }) {
       const c = await sameContent(p, it.size, it.hash);
       if (!c) { skipped++; log(`skip: changed or missing ${p}`); continue; }
       if (sameFile(c, k)) { skipped++; log(`skip: ${p} is the keeper itself (same file by another path)`); continue; }
+      let tmp = '';
+      if (action !== 'quarantine') {
+        try { tmp = await makeLink(action, it.keeper, p, it.hash); }
+        catch (e) { skipped++; log(`skip: could not ${action} ${p} to its keeper (${e.code || e.message}); nothing changed`); continue; }
+      }
+      const dropTmp = () => { if (tmp) fs.rmSync(tmp, { force: true }); };
       const stored = path.join(dir, 'files', String(++n));
       // Written before the move, so a crash never leaves an unlisted file in quarantine.
-      const entry = { original: p, stored: path.relative(dir, stored), size: it.size, hash: it.hash, keeper: it.keeper, pending: true };
+      const entry = { original: p, stored: path.relative(dir, stored), size: it.size, hash: it.hash, keeper: it.keeper, pending: true, ...(tmp ? { replacedWith: action } : {}) };
       manifest.entries.push(entry); save();
       try {
         await moveFile(p, stored, it.hash);
         if (!(await keeperOk(it))) {
+          dropTmp();
           try { await moveFile(stored, p, it.hash); }
           catch (e) { skipped++; log(`WARNING: the keeper ${it.keeper} vanished after moving ${p}, and putting it back failed (${e.message}). It is safe at ${stored}. Run sweepalome restore to put it back.`); continue; }
           manifest.entries.pop(); save();
           skipped++; log(`skip: keeper vanished after moving ${p}, so it was put back`);
           continue;
         }
+        if (tmp) {
+          // The path is free now; the link takes the copy's place.
+          try { fs.renameSync(tmp, p); tmp = ''; }
+          catch (e) {
+            dropTmp();
+            try { await moveFile(stored, p, it.hash); manifest.entries.pop(); save(); skipped++; log(`skip: could not put the link at ${p} (${e.code}), so the copy was put back`); }
+            catch (e2) { skipped++; log(`WARNING: could not put the link or the copy back at ${p} (${e2.message}). The copy is safe at ${stored}. Run sweepalome restore to put it back.`); }
+            continue;
+          }
+        }
         delete entry.pending; save();
       } catch (e) {
+        dropTmp();
         if (!occupied(stored)) { manifest.entries.pop(); save(); }
         skipped++; log(`skip: ${e.message}`);
       }
@@ -192,6 +225,11 @@ export async function restoreBatch(dir, { log = () => {} } = {}) {
     const from = path.join(dir, e.stored);
     // A pending entry whose file never arrived means the move did not happen: the original is still in place.
     if (e.pending && !occupied(from)) { e.restored = new Date().toISOString(); save(); continue; }
+    if (e.replacedWith && occupied(e.original)) {
+      // Our link is still there with the same content: take it away so the original can come back.
+      if (await sameContent(e.original, e.size, e.hash)) fs.unlinkSync(e.original);
+      else { skipped++; log(`skip: ${e.original} changed since it was linked`); continue; }
+    }
     if (occupied(e.original)) { skipped++; log(`skip: something already exists at ${e.original}`); continue; }
     try { await moveFile(from, e.original, e.hash); e.restored = new Date().toISOString(); restored++; save(); }
     catch (err) { skipped++; log(`skip: ${err.message}`); }
@@ -268,11 +306,12 @@ export function undoWindow(seconds, { input = process.stdin, out = process.stder
 }
 
 // The three confirmations. Returns true only if every answer is exact.
-export async function confirmApply(plan, ask) {
+export async function confirmApply(plan, ask, action = 'quarantine') {
   if (!plan.files) return false;
+  const what = action === 'quarantine' ? 'move them into quarantine' : `replace them with ${action}s to the kept copy (originals go to quarantine)`;
   if ((await ask(`Type the number of files to move (${plan.files}): `)) !== String(plan.files)) return false;
-  if ((await ask('Type MOVE to move them into quarantine: ')) !== 'MOVE') return false;
-  return /^(y|yes)$/i.test(await ask(`Last check: move ${plan.files} files (${human(plan.bytes)})? [y/N] `));
+  if ((await ask(`Type MOVE to ${what}: `)) !== 'MOVE') return false;
+  return /^(y|yes)$/i.test(await ask(`Last check: ${action === 'quarantine' ? 'move' : action} ${plan.files} files (${human(plan.bytes)})? [y/N] `));
 }
 
 export async function confirmPurge(checked, ask) {
@@ -286,13 +325,15 @@ export async function confirmPurge(checked, ask) {
 // ---------- CLI ----------
 
 const USAGE = `Usage:
-  sweepalome clean --report <scan>/report.json [--quarantine <dir>] [--apply]
+  sweepalome clean --report <scan>/report.json [--quarantine <dir>] [--apply] [--action quarantine|hardlink|reflink]
   sweepalome restore --quarantine <dir> [--batch <id>]
   sweepalome purge --quarantine <dir> [--older-than-days 30]
 
 clean without --apply is a dry run. --apply asks three times before moving anything,
 then gives you 15 seconds to undo. Moved files stay in the quarantine folder until you
 restore them or purge them. Only copies marked "toss" are ever moved.
+--action hardlink or reflink also puts a link to the kept copy where each duplicate was, so
+every path keeps working. Hardlinks need the same drive; reflinks need Btrfs, XFS, ZFS 2.2+ or APFS.
 `;
 
 function args(argv, spec) {
@@ -313,7 +354,9 @@ const needTTY = () => {
 };
 
 export async function cleanMain(argv, ask = lineAsk) {
-  const o = args(argv, { report: 'v', quarantine: 'v', apply: 'flag' });
+  const o = args(argv, { report: 'v', quarantine: 'v', apply: 'flag', action: 'v' });
+  const action = o.action || 'quarantine';
+  if (!ACTIONS.includes(action)) throw new Error(`--action must be one of ${ACTIONS.join(', ')}`);
   if (o.help || !o.report) { process.stdout.write(USAGE); return o.help ? 0 : 2; }
   const plan = planFromReport(JSON.parse(fs.readFileSync(o.report, 'utf8')));
   process.stdout.write(renderPlan(plan));
@@ -321,8 +364,8 @@ export async function cleanMain(argv, ask = lineAsk) {
   if (!o.quarantine) throw new Error('--apply needs --quarantine <dir>.');
   checkQuarantine(o.quarantine, plan.roots);
   if (ask === lineAsk) needTTY();
-  if (!(await confirmApply(plan, ask))) { process.stderr.write('Cancelled. Nothing was moved.\n'); return 1; }
-  const r = await applyPlan(plan, { quarantine: o.quarantine, log: (m) => process.stderr.write(m + '\n') });
+  if (!(await confirmApply(plan, ask, action))) { process.stderr.write('Cancelled. Nothing was moved.\n'); return 1; }
+  const r = await applyPlan(plan, { quarantine: o.quarantine, action, log: (m) => process.stderr.write(m + '\n') });
   process.stderr.write(`Moved ${r.moved} files (${human(r.bytes)}) to ${r.dir}. Skipped ${r.skipped}.\n`);
   if (r.moved && ask === lineAsk && (await undoWindow(15))) {
     const u = await restoreBatch(r.dir, { log: (m) => process.stderr.write(m + '\n') });

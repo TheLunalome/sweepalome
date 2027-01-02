@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { planFromReport, applyPlan, restoreBatch, listBatches, purgeCandidates, purgeBatches, purgeSafety, confirmApply, confirmPurge, cleanMain } from '../src/clean.mjs';
+import { planFromReport, applyPlan, restoreBatch, listBatches, purgeCandidates, purgeBatches, purgeSafety, confirmApply, ACTIONS, confirmPurge, cleanMain } from '../src/clean.mjs';
 
 const cli = fileURLToPath(new URL('../src/cli.mjs', import.meta.url));
 
@@ -179,4 +179,34 @@ test('clean without --apply changes nothing, and --apply without a terminal refu
   assert.ok(fs.existsSync(path.join(scratch, 'beach copy.jpg')));
   assert.equal(await cleanMain(['--report', rep, '--apply', '--quarantine', q], answers('1', 'MOVE', 'no')), 1);
   assert.ok(fs.existsSync(path.join(scratch, 'beach copy.jpg')));
+});
+
+test('hardlink action keeps every path working, and restore puts the original back', async (t) => {
+  const { report, q, scratch, photos } = setup(t);
+  const dup = path.join(scratch, 'beach copy.jpg');
+  const r = await applyPlan(planFromReport(report), { quarantine: q, action: 'hardlink' });
+  assert.equal(r.moved, 1);
+  const a = fs.statSync(dup), b = fs.statSync(path.join(photos, 'beach.jpg'));
+  assert.equal(a.ino, b.ino, 'the duplicate path is now a hardlink to the keeper');
+  assert.equal(fs.readdirSync(scratch).filter((n) => n.startsWith('.sweepalome-link-')).length, 0);
+  assert.equal(listBatches(q)[0].entries[0].replacedWith, 'hardlink');
+  const back = await restoreBatch(r.dir);
+  assert.equal(back.restored, 1);
+  assert.notEqual(fs.statSync(dup).ino, b.ino, 'the original file is back, not the link');
+});
+
+test('reflink action skips cleanly where the drive cannot reflink', async (t) => {
+  const { report, q, scratch } = setup(t);
+  const before = fs.statSync(path.join(scratch, 'beach copy.jpg')).ino;
+  const r = await applyPlan(planFromReport(report), { quarantine: q, action: 'reflink' });
+  if (r.moved) return; // this drive supports reflinks
+  assert.equal(r.skipped, 1);
+  assert.equal(fs.statSync(path.join(scratch, 'beach copy.jpg')).ino, before, 'nothing changed');
+  assert.equal(fs.readdirSync(scratch).filter((n) => n.startsWith('.sweepalome-link-')).length, 0);
+});
+
+test('unknown actions are refused', async (t) => {
+  const { report, q } = setup(t);
+  assert.deepEqual(ACTIONS, ['quarantine', 'hardlink', 'reflink']);
+  await assert.rejects(applyPlan(planFromReport(report), { quarantine: q, action: 'delete' }), /Unknown action/);
 });
