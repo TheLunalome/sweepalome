@@ -17,6 +17,18 @@ export function renderMerge(m) {
   const L = ['# Sweepalome merge', '', `Machines: ${literal(m.machines.join(', ') || '(unlabelled)')}. Files: ${m.files}. Read-only.`, ''];
   L.push(`Duplicate groups: ${m.duplicates.groups}, across machines: ${m.duplicates.crossMachine}, ${human(m.duplicates.reclaimableBytes)} to review.`);
   if (m.unhashed) L.push('', `${m.unhashed} files have no full hash, so they could not be matched across machines. Scan again with --hash-all to include them.`);
+  const sc = m.singleCopies;
+  if (sc && m.machines.length > 1) {
+    L.push('', '## Only one copy', '', `${sc.files} files (${human(sc.bytes)}) exist on only one machine or drive. If that drive fails, they are gone.`);
+    if (sc.unsure) L.push('', `${sc.unsure} more files (${human(sc.unsureBytes)}) may be single copies: a file of the same size elsewhere was never hashed. Scan again with --hash-all to be sure.`);
+    L.push('');
+    for (const x of sc.byMachine) L.push(`- ${literal(x.machine || '?')}: ${x.files} files, ${human(x.bytes)}`);
+    if (sc.biggest.length) {
+      L.push('', 'Biggest:');
+      for (const x of sc.biggest.slice(0, 20)) L.push(`- ${human(x.size)} [${literal(x.machine || '?')}] ${literal(x.path)}`);
+    }
+    L.push('', '## Duplicates');
+  }
   L.push('');
   for (const g of m.groups.slice(0, 40)) {
     L.push(`### ${human(g.size)} x ${g.copyCount} (${g.verdict})`);
@@ -60,13 +72,15 @@ export function main(argv) {
     // Explicitly select totals so future detail fields stay out of this report.
     const { groups, crossMachine, reclaimableBytes } = m.duplicates;
     const totals = { machines: m.machines.length, files: m.files, unhashed: m.unhashed,
-      groups, crossMachine, reclaimableBytes };
+      groups, crossMachine, reclaimableBytes,
+      ...(m.machines.length > 1 ? { singleCopyFiles: m.singleCopies.files, singleCopyBytes: m.singleCopies.bytes,
+        singleCopyUnsure: m.singleCopies.unsure } : {}) };
     write('summary.json', JSON.stringify(totals, null, 2) + '\n');
   } else {
     write('merge.json', JSON.stringify(m, null, 2) + '\n');
     write('merge.md', renderMerge(m));
   }
-  process.stderr.write(`Merged ${m.files} files from ${m.machines.length} machines: ${m.duplicates.crossMachine} groups across machines.\n`);
+  process.stderr.write(`Merged ${m.files} files from ${m.machines.length} machines: ${m.duplicates.crossMachine} groups across machines, ${m.singleCopies.files} files with only one copy.\n`);
   return 0;
 }
 

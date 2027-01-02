@@ -97,6 +97,7 @@ test('merge summary reports coverage without writing private details', t => {
   assert.equal(data.unhashed, 2);
   assert.equal(data.groups, 1);
   assert.equal(data.crossMachine, 1);
+  assert.ok('singleCopyFiles' in data && 'singleCopyUnsure' in data);
 });
 
 test('single entry point runs scan and merge and reports its version', t => {
@@ -124,4 +125,33 @@ test('runs through a symlinked bin, as npm installs it, and merge has --help', t
   const v = spawnSync(process.execPath, [link, '--version'], { encoding: 'utf8' });
   assert.equal(v.status, 0, v.stderr);
   assert.match(v.stdout, /^\d+\.\d+\.\d+/);
+});
+
+test('merge lists files that exist on only one machine', () => {
+  const row = (mc, p, h, size = 100) => catalogRow({ path: p, size, mtimeMs: 1, id: `${mc}:${p}`, nlink: 1, role: 'unknown', machine: mc, hash: h });
+  const m = mergeCatalogs([
+    row('nas', '/photos/a.jpg', 'a'.repeat(64)),
+    row('usb', '/old/a renamed.jpg', 'a'.repeat(64)),
+    row('nas', '/photos/only-here.jpg', 'b'.repeat(64), 500),
+    row('nas', '/photos/only-here copy.jpg', 'b'.repeat(64), 500),
+    row('usb', '/old/only-usb.mov', 'c'.repeat(64), 900),
+  ]);
+  assert.equal(m.singleCopies.files, 2, 'two contents live on one machine only; a copy on the same drive does not count');
+  assert.equal(m.singleCopies.bytes, 1400);
+  assert.deepEqual(m.singleCopies.byMachine.map((x) => [x.machine, x.files]), [['usb', 1], ['nas', 1]]);
+  assert.equal(m.singleCopies.biggest[0].path, '/old/only-usb.mov');
+  assert.equal(m.singleCopies.biggest[1].copiesOnThatDrive, 2);
+});
+
+test('single copies count unhashed files by size, and flag unsure ones', () => {
+  const row = (mc, p, size, h = '', extra = {}) => catalogRow({ path: p, size, mtimeMs: 1, id: `${mc}:${p}`, nlink: 1, role: 'unknown', machine: mc, hash: h, ...extra });
+  const m = mergeCatalogs([
+    row('nas', '/a', 777),                       // unhashed, no 777-byte file elsewhere: certain
+    row('nas', '/b', 300, 'b'.repeat(64)),       // hashed, but usb has an unhashed 300-byte file: unsure
+    row('usb', '/c', 300),                       // unhashed, nas has a 300-byte file: unsure
+    row('usb', '/Thumbs.db', 50, '', { junk: 'os-litter' }),
+  ]);
+  assert.equal(m.singleCopies.files, 1);
+  assert.equal(m.singleCopies.biggest[0].path, '/a');
+  assert.equal(m.singleCopies.unsure, 2);
 });
