@@ -1,0 +1,29 @@
+Sweepalome 0.4.0-rc.1 | Private preview
+
+Extract the entire ZIP. Open Sweepalome.html locally in Chrome or Edge.
+The browser version needs no installation. Try the three-drive demo first.
+
+1. Select Scan a folder, then Choose folder. Start with a small test folder.
+   The browser may ask about uploading. Sweepalome reads files locally.
+2. Give each drive a different name. Wait for the scan to complete.
+3. Save the snapshot outside the scanned folder. Check your downloads.
+   Keep catalogs private. They contain paths, dates and file fingerprints.
+4. Add another folder or open saved .jsonl catalogs. Mark dedicated backups.
+   The backup checkbox applies to all files in that snapshot. Saving after
+   marking a backup records that role in a new download.
+5. Open the results. Review bytes are estimates. Verify original files
+   and backups separately before making any changes. Clear the workspace
+   when finished. Downloads remain on disk.
+
+Each folder scan supports 2,000 files, 64 MiB per file and 512 MiB total.
+Open up to 32 MiB of catalogs at once. Avoid overlapping folders. Browser
+scans count paths separately, including hardlinks. Some files may be omitted
+by the browser. A snapshot cannot show whether a drive still works.
+
+For larger drives use the optional command-line scanner. On Windows this
+preview has no publisher signature. If Windows warns or blocks it, leave
+protections enabled and use the HTML viewer or build from reviewed source.
+For a trusted copy, open PowerShell in the extracted directory and run
+.\sweepalome.exe --help
+In the viewer's CLI examples use .\sweepalome.exe in place of sweepalome.
+Store output in a new folder outside all scanned folders.

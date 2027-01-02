@@ -1,6 +1,6 @@
 {
   "name": "sweepalome",
-  "version": "0.3.0",
+  "version": "0.4.0-rc.1",
   "description": "Read-only storage sweeper for homelabs: catalog every machine and drive, find duplicates across all of them, even offline",
   "private": true,
   "license": "MIT",

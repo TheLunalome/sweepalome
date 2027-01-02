@@ -4,7 +4,7 @@ Use Node.js 22 or newer in a local source checkout. Run `node scripts/example.mj
 
 Open docs/index.html and choose **Open catalogs**. In the temporary directory printed by the script, select comparison/merge.json. Expect Studio as keeper, Pocket for review and Vault as backup, with 1 MiB to review. Search final_v3 to find the group by its alternate name. Close the report. To compare the raw catalogs yourself, copy the three catalog.jsonl files into one directory under distinct names ending in .jsonl and select them together. The example leaves its temporary folder for your inspection. Keep it private since reports include local paths.
 
-The built-in sample uses fictional sizes and digest values for a different 8 GiB example. Only the sample lets you change a role interactively. The CLI captures backup roles at scan time. Use a detailed CLI merge for custom merge rules. The browser uses default rules plus flags stored in the rows.
+The built-in sample uses fictional sizes and digest values for a different 8 GiB example. For real catalogs, the Backup drive checkbox applies the backup role to that entire snapshot for this comparison and subsequent downloads. Unchecking restores original per-file roles. A saved backup catalog retains the role. Detailed merge reports have fixed decisions. Browser folder scans treat each path separately, even for hardlinks. Browser capture dates come from the scanning device. The CLI captures backup roles at scan time. Use a detailed CLI merge for custom merge rules. The browser uses default rules plus flags stored in the rows.
 
 ## What the viewer can prove
 

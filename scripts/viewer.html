@@ -154,6 +154,29 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.65}
 #lesson:not([hidden]) + #report .copy{font-size:13px}
 #lesson{scroll-margin-top:8px}
 }
+#desk{margin:26px auto;border:1.5px solid var(--ink);border-radius:18px;background:white;overflow:hidden}
+#desk .bar{background:#eef1ff;border-bottom:1px solid #d2d8f3}
+#desk h2{margin-top:5px}#jump{background:white;color:#243ac7}.source strong:before{content:'';display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:8px;background:var(--dot);border:1px solid var(--ink)}
+.inside{padding:21px 26px}
+.controls,.source{display:flex;flex-wrap:wrap;align-items:center;gap:14px}
+.controls{margin:18px 0}
+.fine,#privacy p,.source small{color:#464f64;font-size:14px}
+.source{padding:16px 0;border-bottom:1px solid var(--line)}
+.source div{flex:1;min-width:min(235px,100%);overflow-wrap:anywhere}
+.source small{display:block}
+.source label{display:flex;align-items:center;gap:6px;font-weight:600}
+.source input{width:19px;height:19px;accent-color:var(--blue)}
+.source button{padding:9px 4px}
+#desk summary{justify-content:space-between;padding:12px 0 0;font-weight:600;font-size:14px}
+#message:not(:empty){background:#eef5ff;border-left:4px solid var(--blue);padding:10px 14px;margin-bottom:12px;overflow-wrap:anywhere}
+#message.bad{background:#fff2dd;border-color:#974800}
+#progress{width:100%;accent-color:var(--blue)}
+button:disabled{opacity:.6;cursor:wait}
+#start{font-weight:700}
+#deskTitle:focus{outline:none}
+#desk:not([hidden])~#compare{display:none}
+@media(max-width:600px){.inside{padding:15px}.source{gap:10px}.source div{flex-basis:100%}.source label{width:100%}.source button{min-height:44px}.controls button{width:100%}#desk .bar{gap:10px}#desk{margin-top:12px}}
+
 </style>
 <header>
 <div class="brand"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M2 26 20 16 38 26 20 36Z" fill="#ffb448" stroke="#171f33" stroke-width="2.5"/><path d="M2 19 20 9 38 19 20 29Z" fill="#fff" stroke="#171f33" stroke-width="2.5"/><path d="M2 12 20 2 38 12 20 22Z" fill="#5369ff" stroke="#171f33" stroke-width="2.5"/></svg>Sweepalome</div>
@@ -165,13 +188,33 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.65}
 <div><div class="kicker">Offline duplicate finder</div>
 <h1>Find copies<br>on <em>unplugged<br>drives.</em></h1>
 <p>Scan one drive at a time. Compare saved snapshots later, even if you renamed the file.</p>
-<div class="actions"><button class="primary" id="try">Try the three-drive demo <span>↓</span></button><a href="#compare" class="link">Try two files</a></div>
-<div class="hint">Read-only &nbsp; / &nbsp; No uploads &nbsp; / &nbsp; Open source</div></div>
+<div class="actions"><button class="primary" id="try">Try the three-drive demo <span>↓</span></button><button class="link" id="start">Scan a folder</button></div>
+<div class="hint">Read-only &nbsp; / &nbsp; No uploads &nbsp; / &nbsp; <a href="#compare">Try two files</a></div></div>
 <div class="scene" id="scene"></div></section>
 <section id="deck" aria-label="Sample catalogs">
 <div class="bar"><div><div class="kicker">Sample · 3 saved catalogs</div><h2>Where else is Coastline.mov?</h2></div><button class="outline" id="run">Compare snapshots →</button></div>
 <div id="tickets"></div>
 </section>
+<section id="desk" hidden aria-labelledby="deskTitle">
+<div class="bar"><div><div class="kicker">Private workspace · This tab only</div>
+<h2 id="deskTitle" tabindex="-1">Compare your folders</h2></div>
+<button id="jump" class="outline" hidden></button></div>
+<div class="inside">
+<p id="tip">Choose a small folder. Once the scan finishes, save its snapshot and repeat with a different drive.</p>
+<div id="sources"></div>
+<div class="controls">
+<button id="scan" class="primary">Choose folder</button>
+<input id="folder" type="file" webkitdirectory multiple hidden>
+<button class="outline" id="append">Add saved catalogs</button>
+<input id="catalogs" type="file" multiple accept=".jsonl" hidden>
+<button id="cancel" class="outline" hidden>Cancel</button>
+</div>
+<progress id="progress" hidden aria-label="Files scanned"></progress>
+<p id="message" role="status"></p>
+<div class="fine">Up to 2,000 files per folder, 64 MiB each and 512 MiB per scan. Catalogs up to 32 MiB combined. <a href="#guide">Use the scanner for larger drives.</a></div>
+<details id="privacy"><summary>What gets saved?</summary><p>Only files the browser supplies are scanned. The browser may omit hidden files and cannot identify hardlinks or shared blocks. Avoid overlapping folders. Browser scans count paths separately, which may inflate review bytes. Each saved folder catalog contains relative paths, sizes, dates, roles and SHA-256 fingerprints. Imported CLI catalogs may contain absolute paths. Keep downloads private and outside scanned folders. Clearing this tab leaves downloaded files on disk.</p></details>
+</div></section>
+
 <div id="lesson" hidden>
 <div><div class="kicker" id="phase"></div><h2 id="question"></h2><p id="explain" role="status"></p></div>
 <button class="primary" id="role"></button>
@@ -183,7 +226,7 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.65}
 <div class="metrics" id="metrics" aria-live="polite"></div>
 <div id="warning" class="notice" hidden></div>
 <div id="scope" role="status"></div><div id="groups"></div><button class="link" id="more" hidden>Show more groups</button>
-<div class="notice">Snapshot age unknown. A match cannot confirm drive health. Review bytes are not guaranteed savings. Verify backups first. Sweepalome never deletes files.</div>
+<div class="notice">Check snapshot dates where available. Otherwise age is unknown. A match cannot confirm drive health. Review bytes are not guaranteed savings. Verify backups first. Sweepalome never deletes files.</div>
 </section>
 <section id="compare">
 <div class="kicker">No install needed</div>
@@ -362,10 +405,157 @@ function demo(backup){
 }
 $('try').onclick=$('run').onclick=()=>demo(false);
 $('role').onclick=()=>demo(!marked);
-$('open').onclick=()=>data?show(null):$('file').click();
-$('pick').onclick=()=>$('file').click();
+const sources=new Map();
+let busy=false;
+const cap=32*2**20;
+function note(text,bad=false){
+ $('message').classList.toggle('bad',bad);
+ $('message').textContent=text;
+}
+function working(flag){
+ busy=flag;
+ for(const el of $('desk').querySelectorAll('#sources button,#sources input,#scan,#append'))el.disabled=flag||el.hasAttribute('data-fixed');
+ $('cancel').hidden=!flag;
+ if(!flag)$('progress').hidden=true;
+}
+function enter(){
+ $('desk').hidden=false;
+ document.body.classList.add('loaded');
+ $('deck').hidden=true;
+ $('open').textContent='Clear workspace ×';
+ $('deskTitle').focus({preventScroll:true});window.scrollTo(0,0);
+}
+function reset(){
+ working(false);sources.clear();$('jump').textContent='';$('jump').hidden=true;$('sources').replaceChildren();note('');
+ $('privacy').open=false;$('desk').hidden=true;
+ $('clear').click();show(null);
+}
+function activeRows(source){
+ return source.backup?source.rows.map(f=>({...f,r:'backup'})):source.rows;
+}
+function serialize(rows){return rows.map(row=>JSON.stringify(row)).join('\n')+'\n'}
+function save(source){
+ const blob=new Blob([serialize(activeRows(source))],{type:'application/x-ndjson'});
+ const a=document.createElement('a');
+ a.href=URL.createObjectURL(blob);
+ a.download='Sweepalome-'+source.name.replace(/[^A-Za-z0-9._-]/g,'_').slice(0,64)+'.jsonl';
+ a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000);
+ note('Download requested. Keep the catalog private. Check your downloads before disconnecting.');
+}
+function refresh(){
+ const rows=[...sources.values()].flatMap(activeRows);
+ const m=rows.length?mergeCatalogs(rows):null;
+ if(m)m.unhashed=rows.filter(f=>!f.h||f.ch||f.ur).length;
+ show(m);enter();
+ $('tip').textContent=!rows.length?'Choose a small folder or open a saved catalog. All processing stays on this device.':
+ 'Save snapshots before closing. Mark dedicated backups to update the estimate and future exports.';
+ $('sources').replaceChildren();
+ for(const source of sources.values()){
+  const line=add($('sources'),'div','','source');
+  line.style.setProperty('--dot',colors[(line.parentElement.childElementCount-1)%3]);
+  const desc=add(line,'div');add(desc,'strong',source.name);
+  const date=source.rows[0].captured;
+  const when=typeof date==='string'&&Number.isFinite(Date.parse(date))?'Recorded '+new Date(date).toLocaleString():'Snapshot age unknown';
+  add(desc,'small',source.rows.length.toLocaleString()+(source.rows.length===1?' path · ':' paths · ')+when);
+  const label=add(line,'label');
+  const toggle=add(label,'input');toggle.type='checkbox';
+  toggle.checked=source.backup||source.fixed;toggle.disabled=source.fixed;if(source.fixed)toggle.dataset.fixed='';
+  toggle.setAttribute('aria-label','Backup drive '+source.name);
+  label.append(source.fixed?'Backup in catalog':'Backup drive');
+  toggle.onchange=()=>{
+   const index=[...sources.keys()].indexOf(source.name);
+   source.backup=toggle.checked;refresh();
+   $('sources').querySelectorAll('input')[index].focus({preventScroll:true});
+   note('Backup labels updated. '+bytes(sum(data.groups))+' to review. No files changed.');
+  };
+  const download=add(line,'button','Save snapshot','link');
+  download.setAttribute('aria-label','Save snapshot for '+source.name);
+  download.onclick=()=>save(source);
+  const drop=add(line,'button','Remove','link');
+  drop.setAttribute('aria-label','Remove '+source.name+' from comparison');
+  drop.onclick=()=>{sources.delete(source.name);refresh();note('Removed from this comparison. Files on disk are unchanged.')};
+ }
+ $('jump').hidden=!m;
+ $('jump').textContent=m?bytes(sum(m.groups))+' to review ↓':'';
+}
+function accept(list){
+ const next=new Map(sources);
+ for(const rows of list){
+  const name=rows[0].mc;
+  if([...next.keys()].some(k=>k.trim().toLowerCase()===name.trim().toLowerCase()))throw Error('Duplicate drive label. Remove the previous snapshot or use a distinct label.');
+  const size=new Blob([serialize(rows)]).size;
+  next.set(name,{name,rows,size,backup:false,fixed:rows.every(row=>row.r==='backup')});
+ }
+ let total=0,volume=0;
+ for(const s of next.values()){
+  total+=s.size;
+  for(const row of s.rows)volume+=row.s;
+ }
+ if(total>cap||!number(volume))throw Error('Comparison exceeds viewer limits. Use the CLI.');
+ for(const [name,source] of next)sources.set(name,source);
+ refresh();
+}
+$('start').onclick=()=>{refresh();note('Choose folders from separate drives. The browser may call this an upload. The viewer makes no network request.')};
+$('jump').onclick=()=>{$('report').focus();$('report').scrollIntoView()};
+$('cancel').onclick=()=>{revision++;working(false);note('Canceled. No partial snapshot added.')};
+$('scan').onclick=()=>{
+ if(!('webkitdirectory' in $('folder'))||!window.crypto?.subtle)return note('Folder scanning needs a supported browser with Web Crypto. Open this file locally in Chrome or Edge, or use the CLI.',true);
+ $('folder').click();
+};
+$('folder').onchange=async()=>{
+ const files=Array.from($('folder').files);$('folder').value='';
+ if(!files.length||busy)return;
+ if(files.length>2000||files.some(f=>f.size>64*2**20)||files.reduce((a,f)=>a+f.size,0)>512*2**20)
+  return note('Folder exceeds the limits below. Nothing was added. Choose a smaller folder or use the CLI.',true);
+ const root=files[0].webkitRelativePath.split('/')[0];
+ const name=window.prompt('Give this snapshot a unique drive label. Use a different label for each drive.',root);
+ if(name===null)return;
+ const mc=name.trim();
+ if([...sources.keys()].some(k=>k.trim().toLowerCase()===mc.toLowerCase()))return note('Duplicate drive label. Choose the folder again and use a distinct label.',true);
+ if(!mc||mc.includes('|')||mc.length>80)return note('Use 1–80 characters without a vertical bar.',true);
+ const id=++revision;
+ working(true);
+ const bar=$('progress');bar.hidden=false;bar.max=files.length;bar.value=0;
+ const rows=[],captured=new Date().toISOString();
+ try{
+  for(const f of files){
+   note('Reading file '+(rows.length+1)+' of '+files.length+' locally. Keep the drive connected.');
+   const digest=await crypto.subtle.digest('SHA-256',await f.arrayBuffer());
+   if(id!==revision)return;
+   const h=Array.from(new Uint8Array(digest),v=>v.toString(16).padStart(2,'0')).join('');
+   rows.push({mc,p:f.webkitRelativePath,m:f.lastModified,s:f.size,id:'browser:'+rows.length,n:1,r:'unknown',h,captured});
+   bar.value=rows.length;
+  }
+  working(false);accept([rows]);
+  note('Scan complete. '+rows.length+(rows.length===1?' path read.':' paths read.')+' Save the snapshot outside the scanned folder. Browser paths may share disk space.');
+ }catch(e){
+  if(id!==revision)return;
+  working(false);note(e.name==='Error'?e.message:'Could not read all files. Reconnect the drive and retry. No partial snapshot added.',true);
+ }
+};
+$('append').onclick=()=>$('catalogs').click();
+async function append(files){
+ if(!files.length||busy)return;
+ const id=++revision;
+ working(true);note('Reading snapshots locally…');
+ try{
+  if(files.reduce((a,f)=>a+f.size,0)>cap)throw Error('Viewer limit is 32 MiB combined.');
+  const texts=await Promise.all(files.map(f=>f.text()));
+  if(id!==revision)return;
+  const list=texts.map(t=>parseCatalogs([t]));
+  working(false);accept(list);note('Comparison updated from saved snapshots. Check scan coverage before relying on matches.');
+ }catch(e){
+  if(id!==revision)return;
+  working(false);note(e.name==='Error'&&e.message?e.message:'Invalid catalog. Choose valid .jsonl files with distinct machine labels. Existing snapshots are unchanged.',true);
+ }
+}
+$('catalogs').onchange=()=>{const files=Array.from($('catalogs').files);$('catalogs').value='';append(files)};
+
+$('open').onclick=()=>!$('desk').hidden||data?reset():$('file').click();
+$('pick').onclick=()=>!$('desk').hidden?$('append').click():$('file').click();
 $('file').onchange=async()=>{
  const files=Array.from($('file').files);$('file').value='';if(!files.length)return;
+ if(files.every(f=>/\.jsonl$/i.test(f.name))){show(null);enter();await append(files);return}
  show(null);
  const current=revision;
  const large=files.reduce((n,f)=>n+f.size,0)>32*2**20;

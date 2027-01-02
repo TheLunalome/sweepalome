@@ -29,7 +29,7 @@ fs.mkdirSync(stage, { recursive: true });
 // 1. One CommonJS file, because Node 22 single executables start from a CommonJS script.
 const bundle = path.join(dist, 'sweepalome.cjs');
 run('npx', ['--yes', ESBUILD, 'src/cli.mjs', '--bundle', '--platform=node', '--target=node22',
-  '--format=cjs', '--log-override:empty-import-meta=silent', `--outfile=${bundle}`]);
+  '--format=cjs', '--log-override:empty-import-meta=silent', '--outfile=dist/sweepalome.cjs']);
 // The bundle can't read package.json at run time, so the version goes in as its first line.
 fs.writeFileSync(bundle, `var __SWEEPALOME_VERSION__ = ${JSON.stringify(pkg.version)};\n` + fs.readFileSync(bundle, 'utf8').replace(/^#!.*\n/, ''));
 
@@ -43,13 +43,16 @@ fs.chmodSync(exe, 0o755);
 
 // 3. macOS needs the old signature removed before injection and an ad-hoc signature after.
 if (process.platform === 'darwin') run('codesign', ['--remove-signature', exe]);
-const inject = ['--yes', POSTJECT, exe, 'NODE_SEA_BLOB', blob, '--sentinel-fuse', FUSE];
+const inject = ['--yes', POSTJECT, path.relative(root, exe), 'NODE_SEA_BLOB', path.relative(root, blob), '--sentinel-fuse', FUSE];
 if (process.platform === 'darwin') inject.push('--macho-segment-name', 'NODE_SEA');
 run('npx', inject);
 if (process.platform === 'darwin') run('codesign', ['--sign', '-', exe]);
 
 // 4. Licenses: ours, plus Node's, because the download contains the Node runtime.
-for (const f of ['LICENSE', 'README.md', 'SECURITY.md', 'rules.example.json']) fs.copyFileSync(path.join(root, f), path.join(stage, f));
+for (const f of ['LICENSE', 'START-HERE.txt', 'README.md', 'SECURITY.md', 'rules.example.json']) fs.copyFileSync(path.join(root, f), path.join(stage, f));
+run(process.execPath, ['scripts/build-viewer.mjs', '--check']);
+fs.copyFileSync(path.join(root, 'docs', 'index.html'), path.join(stage, 'Sweepalome.html'));
+fs.copyFileSync(path.join(root, 'docs', 'offline.md'), path.join(stage, 'offline.md'));
 const nodeDir = path.dirname(process.execPath);
 const nodeLicense = [path.join(nodeDir, 'LICENSE'), path.join(nodeDir, '..', 'LICENSE')].find(f => fs.existsSync(f));
 if (nodeLicense) fs.copyFileSync(nodeLicense, path.join(stage, 'NODE-LICENSE'));
