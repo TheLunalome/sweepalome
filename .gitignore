@@ -4,7 +4,10 @@
 !README.md
 !SECURITY.md
 !CONTRIBUTING.md
+!ROADMAP.md
+!CODE_OF_CONDUCT.md
 !package.json
+!Dockerfile
 !rules.example.json
 !src/
 !src/scan.mjs
@@ -30,10 +33,12 @@
 !.github/workflows/test.yml
 !.github/workflows/release.yml
 !.github/workflows/secret-scan.yml
+!.github/workflows/docker.yml
 !.github/ISSUE_TEMPLATE/
 !.github/ISSUE_TEMPLATE/bug.yml
 !.github/ISSUE_TEMPLATE/idea.yml
 !.github/ISSUE_TEMPLATE/config.yml
+!.github/pull_request_template.md
 !docs/.nojekyll
 !docs/offline.md
 !scripts/build-viewer.mjs
