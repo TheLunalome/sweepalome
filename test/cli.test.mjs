@@ -97,6 +97,7 @@ test('merge summary reports coverage without writing private details', t => {
   assert.equal(data.unhashed, 2);
   assert.equal(data.groups, 1);
   assert.equal(data.crossMachine, 1);
+  assert.ok('singleCopyFiles' in data && 'singleCopyUnsure' in data);
 });
 
 test('single entry point runs scan and merge and reports its version', t => {
@@ -140,4 +141,17 @@ test('merge lists files that exist on only one machine', () => {
   assert.deepEqual(m.singleCopies.byMachine.map((x) => [x.machine, x.files]), [['usb', 1], ['nas', 1]]);
   assert.equal(m.singleCopies.biggest[0].path, '/old/only-usb.mov');
   assert.equal(m.singleCopies.biggest[1].copiesOnThatDrive, 2);
+});
+
+test('single copies count unhashed files by size, and flag unsure ones', () => {
+  const row = (mc, p, size, h = '', extra = {}) => catalogRow({ path: p, size, mtimeMs: 1, id: `${mc}:${p}`, nlink: 1, role: 'unknown', machine: mc, hash: h, ...extra });
+  const m = mergeCatalogs([
+    row('nas', '/a', 777),                       // unhashed, no 777-byte file elsewhere: certain
+    row('nas', '/b', 300, 'b'.repeat(64)),       // hashed, but usb has an unhashed 300-byte file: unsure
+    row('usb', '/c', 300),                       // unhashed, nas has a 300-byte file: unsure
+    row('usb', '/Thumbs.db', 50, '', { junk: 'os-litter' }),
+  ]);
+  assert.equal(m.singleCopies.files, 1);
+  assert.equal(m.singleCopies.biggest[0].path, '/a');
+  assert.equal(m.singleCopies.unsure, 2);
 });

@@ -19,7 +19,9 @@ export function renderMerge(m) {
   if (m.unhashed) L.push('', `${m.unhashed} files have no full hash, so they could not be matched across machines. Scan again with --hash-all to include them.`);
   const sc = m.singleCopies;
   if (sc && m.machines.length > 1) {
-    L.push('', '## Only one copy', '', `${sc.files} files (${human(sc.bytes)}) exist on only one machine or drive. If that drive fails, they are gone.`, '');
+    L.push('', '## Only one copy', '', `${sc.files} files (${human(sc.bytes)}) exist on only one machine or drive. If that drive fails, they are gone.`);
+    if (sc.unsure) L.push('', `${sc.unsure} more files (${human(sc.unsureBytes)}) may be single copies: a file of the same size elsewhere was never hashed. Scan again with --hash-all to be sure.`);
+    L.push('');
     for (const x of sc.byMachine) L.push(`- ${literal(x.machine || '?')}: ${x.files} files, ${human(x.bytes)}`);
     if (sc.biggest.length) {
       L.push('', 'Biggest:');
@@ -71,7 +73,8 @@ export function main(argv) {
     const { groups, crossMachine, reclaimableBytes } = m.duplicates;
     const totals = { machines: m.machines.length, files: m.files, unhashed: m.unhashed,
       groups, crossMachine, reclaimableBytes,
-      singleCopyFiles: m.singleCopies.files, singleCopyBytes: m.singleCopies.bytes };
+      ...(m.machines.length > 1 ? { singleCopyFiles: m.singleCopies.files, singleCopyBytes: m.singleCopies.bytes,
+        singleCopyUnsure: m.singleCopies.unsure } : {}) };
     write('summary.json', JSON.stringify(totals, null, 2) + '\n');
   } else {
     write('merge.json', JSON.stringify(m, null, 2) + '\n');

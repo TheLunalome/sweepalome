@@ -378,7 +378,7 @@ function show(m,sample=false){
  $('sample').textContent=sample?'Sample data':'Private · local';
  const total=sum(m.groups);
  for(const [value,label] of [[m.machines.length,'Drive labels'],[m.files,'Paths listed'],[m.groups.length,'Matching groups'],[bytes(total),'Overall to review'],
-  ...(m.machines.length>1&&number(m.singleCopies?.files)?[[m.singleCopies.files,'Files with only one copy']]:[])]){
+  ...(m.machines.length>1&&number(m.singleCopies?.files)?[[m.singleCopies.files+(m.singleCopies.unsure?'+':''),'Files with only one copy']]:[])]){
   const box=add($('metrics'),'div');add(box,'strong',value.toLocaleString());add(box,'span',label);
  }
  $('warning').hidden=!m.unhashed;

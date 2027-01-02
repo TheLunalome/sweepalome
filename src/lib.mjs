@@ -433,29 +433,40 @@ export function duplicateGroups(files, rules) {
 }
 
 // Files whose content exists on only one machine or drive: if that drive dies, the file is gone.
-// Matched on size plus full hash, so renamed copies elsewhere count as a second copy.
+// Matched on size plus full hash, so renamed copies elsewhere count as a second copy. A plain scan
+// leaves files with a size unique on that machine unhashed, so sizes decide those: a file whose size
+// appears on no other machine is certainly a single copy. When a possible match elsewhere has no hash,
+// the file is counted as unsure instead.
 export function singleCopies(files, rules, limit = 200) {
+  const usable = files.filter((f) => !f.changed && !f.unreadable && !f.junk && f.size >= (rules.minSize || 1));
+  const machinesBySize = new Map(), unhashedMachinesBySize = new Map();
+  const addTo = (map, f) => { if (!map.has(f.size)) map.set(f.size, new Set()); map.get(f.size).add(f.machine); };
+  for (const f of usable) { addTo(machinesBySize, f); if (!f.hash) addTo(unhashedMachinesBySize, f); }
+  const elsewhere = (map, f) => [...(map.get(f.size) || [])].some((m) => m !== f.machine);
   const byHash = new Map();
-  for (const f of files) {
-    if (!f.hash || f.changed || f.unreadable || f.junk || f.size < (rules.minSize || 1)) continue;
+  const items = [];
+  for (const f of usable) {
+    if (!f.hash) { items.push({ f, n: 1, sure: !elsewhere(machinesBySize, f) }); continue; }
     const k = f.size + ':' + f.hash;
     if (!byHash.has(k)) byHash.set(k, []);
     byHash.get(k).push(f);
   }
+  for (const fs_ of byHash.values()) {
+    if (new Set(fs_.map((f) => f.machine)).size !== 1) continue;
+    items.push({ f: fs_[0], n: copiesOf(fs_).length, sure: !elsewhere(unhashedMachinesBySize, fs_[0]) });
+  }
   const per = new Map();
   const list = [];
-  let count = 0, bytes = 0;
-  for (const fs_ of byHash.values()) {
-    const machines = new Set(fs_.map((f) => f.machine));
-    if (machines.size !== 1) continue;
-    const f = fs_[0];
+  let count = 0, bytes = 0, unsure = 0, unsureBytes = 0;
+  for (const { f, n, sure } of items) {
+    if (!sure) { unsure++; unsureBytes += f.size; continue; }
     count++; bytes += f.size;
     const m = per.get(f.machine) || { machine: f.machine, files: 0, bytes: 0 };
     m.files++; m.bytes += f.size; per.set(f.machine, m);
-    list.push({ machine: f.machine, path: f.path, size: f.size, copiesOnThatDrive: copiesOf(fs_).length });
+    list.push({ machine: f.machine, path: f.path, size: f.size, copiesOnThatDrive: n });
   }
   list.sort((a, b) => b.size - a.size);
-  return { files: count, bytes, byMachine: [...per.values()].sort((a, b) => b.bytes - a.bytes), biggest: list.slice(0, limit) };
+  return { files: count, bytes, unsure, unsureBytes, byMachine: [...per.values()].sort((a, b) => b.bytes - a.bytes), biggest: list.slice(0, limit) };
 }
 
 export function hardlinkSets(files) {
