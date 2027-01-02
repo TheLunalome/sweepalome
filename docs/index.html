@@ -306,6 +306,7 @@ const PRESETS = {
 function extSet(list, key) {
   if (!list) return null;
   if (!Array.isArray(list)) throw new Error(`${key} must be a list of kinds or extensions`);
+  if (!list.length) return null;
   const out = new Set();
   for (const x of list) {
     const v = String(x).toLowerCase();
@@ -467,7 +468,9 @@ function planGroup(copies, rules) {
     else { status = 'toss'; why = 'identical to the keeper'; }
     if (status === 'toss' || status === 'relink' || status === 'review') reclaimable += c.size;
     else if (i > 0) kept += c.size;
-    return { id: c.id, machine: c.machine, status, why, role: c.role, paths: c.paths, size: c.size };
+    const keepCopy = c.files.some((f) => f.keepCopy);
+    return { id: c.id, machine: c.machine, status, why, role: c.role, paths: c.paths, size: c.size,
+      ...(c.protected ? { protected: true } : {}), ...(keepCopy ? { keepCopy: true } : {}) };
   });
   const verdict = reclaimable > 0 ? 'review' : out.some((c) => c.status === 'backup') ? 'intentional' : 'kept';
   return { keeper: keeper.paths[0], verdict, reclaimableBytes: reclaimable, keptExtraBytes: kept, copies: out };

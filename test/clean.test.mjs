@@ -228,3 +228,18 @@ test('backup copies are only planned with --touch-backups, and at least 2 copies
   assert.equal(await confirmApply(plan, answers('1', 'MOVE', 'nope', 'y')), false, 'BACKUPS must be typed');
   assert.equal(await confirmApply(plan, answers('1', 'MOVE', 'BACKUPS', 'y')), true);
 });
+
+test('touch-backups never takes a backup copy that a protect or keepCopies rule covers', async (t) => {
+  const { base, photos, vault } = setup(t);
+  for (const n of ['b1', 'b2', 'b3']) { fs.mkdirSync(path.join(vault, n)); fs.copyFileSync(path.join(vault, 'beach.jpg'), path.join(vault, n, 'beach.jpg')); }
+  fs.rmSync(path.join(vault, 'beach.jpg'));
+  const rules = path.join(base, 'rules.json');
+  fs.writeFileSync(rules, JSON.stringify({ protect: ['**/b1/**'], keepCopies: ['**/b2/**'] }));
+  const r = spawnSync(process.execPath, [cli, 'scan', '--root', photos, '--role', 'primary', '--root', vault, '--role', 'backup',
+    '--machine', 'pc', '--details', '--hash-all', '--rules', rules, '--out', path.join(base, 'scan4')], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr);
+  const plan = planFromReport(JSON.parse(fs.readFileSync(path.join(base, 'scan4', 'report.json'), 'utf8')), { touchBackups: true });
+  const moved = plan.items.flatMap((i) => i.paths);
+  assert.ok(moved.every((p) => !/\/b1\/|\/b2\//.test(p)), moved.join(', '));
+  assert.equal(plan.backupFiles, 1, 'only the unprotected b3 copy');
+});

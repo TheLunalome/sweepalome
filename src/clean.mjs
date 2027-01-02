@@ -37,7 +37,8 @@ export function planFromReport(report, { touchBackups = false, minCopies = 2 } =
     if (!touchBackups) continue;
     for (const c of g.copies) {
       if (left <= minCopies) break;
-      if (c.status !== 'backup' || c.role !== 'backup' || c.machine !== keeper.machine) continue;
+      // A protect or keepCopies rule always wins, even with --touch-backups.
+      if (c.status !== 'backup' || c.role !== 'backup' || c.machine !== keeper.machine || c.protected || c.keepCopy) continue;
       items.push({ hash: g.hash, size: g.size, keeper: keeper.paths[0], paths: c.paths.slice(), backup: true });
       left--;
     }
@@ -393,6 +394,7 @@ export async function cleanMain(argv, ask = lineAsk) {
   const action = o.action || 'quarantine';
   if (!ACTIONS.includes(action)) throw new Error(`--action must be one of ${ACTIONS.join(', ')}`);
   if (o.help || !o.report) { process.stdout.write(USAGE); return o.help ? 0 : 2; }
+  if (o['min-copies'] !== undefined && !o['touch-backups']) throw new Error('--min-copies only applies with --touch-backups');
   const minCopies = o['min-copies'] === undefined ? 2 : /^\d+$/.test(o['min-copies']) ? Number(o['min-copies']) : NaN;
   const plan = planFromReport(JSON.parse(fs.readFileSync(o.report, 'utf8')), { touchBackups: !!o['touch-backups'], minCopies });
   process.stdout.write(renderPlan(plan));
