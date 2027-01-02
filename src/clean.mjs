@@ -169,7 +169,7 @@ export async function applyPlan(plan, { quarantine, action = 'quarantine', log =
       const dropTmp = () => { if (tmp) fs.rmSync(tmp, { force: true }); };
       const stored = path.join(dir, 'files', String(++n));
       // Written before the move, so a crash never leaves an unlisted file in quarantine.
-      const entry = { original: p, stored: path.relative(dir, stored), size: it.size, hash: it.hash, keeper: it.keeper, pending: true, ...(tmp ? { replacedWith: action } : {}) };
+      const entry = { original: p, stored: path.relative(dir, stored), size: it.size, hash: it.hash, keeper: it.keeper, pending: true, ...(tmp ? { replacedWith: action, tmp } : {}) };
       manifest.entries.push(entry); save();
       try {
         await moveFile(p, stored, it.hash);
@@ -181,9 +181,14 @@ export async function applyPlan(plan, { quarantine, action = 'quarantine', log =
           skipped++; log(`skip: keeper vanished after moving ${p}, so it was put back`);
           continue;
         }
+        if (tmp && action === 'reflink') {
+          // A reflink is a new file: give it the duplicate's permissions and times, like the file it replaces.
+          try { const st = fs.statSync(stored); fs.chmodSync(tmp, st.mode & 0o7777); fs.utimesSync(tmp, st.atime, st.mtime); try { fs.chownSync(tmp, st.uid, st.gid); } catch {} } catch {}
+        }
         if (tmp) {
           // The path is free now; the link takes the copy's place.
-          try { fs.renameSync(tmp, p); tmp = ''; }
+          // link() refuses to replace, so a file that reappeared at p in the meantime is never overwritten.
+          try { fs.linkSync(tmp, p); fs.unlinkSync(tmp); tmp = ''; delete entry.tmp; }
           catch (e) {
             dropTmp();
             try { await moveFile(stored, p, it.hash); manifest.entries.pop(); save(); skipped++; log(`skip: could not put the link at ${p} (${e.code}), so the copy was put back`); }
@@ -225,14 +230,23 @@ export async function restoreBatch(dir, { log = () => {} } = {}) {
     const from = path.join(dir, e.stored);
     // A pending entry whose file never arrived means the move did not happen: the original is still in place.
     if (e.pending && !occupied(from)) { e.restored = new Date().toISOString(); save(); continue; }
+    if (e.tmp) { fs.rmSync(e.tmp, { force: true }); delete e.tmp; save(); }
+    let aside = '';
     if (e.replacedWith && occupied(e.original)) {
-      // Our link is still there with the same content: take it away so the original can come back.
-      if (await sameContent(e.original, e.size, e.hash)) fs.unlinkSync(e.original);
-      else { skipped++; log(`skip: ${e.original} changed since it was linked`); continue; }
+      // Our link is still there with the same content: set it aside so the original can come back.
+      if (!(await sameContent(e.original, e.size, e.hash))) { skipped++; log(`skip: ${e.original} changed since it was linked`); continue; }
+      aside = e.original + `.sweepalome-aside-${crypto.randomBytes(3).toString('hex')}`;
+      fs.renameSync(e.original, aside);
     }
     if (occupied(e.original)) { skipped++; log(`skip: something already exists at ${e.original}`); continue; }
-    try { await moveFile(from, e.original, e.hash); e.restored = new Date().toISOString(); restored++; save(); }
-    catch (err) { skipped++; log(`skip: ${err.message}`); }
+    try {
+      await moveFile(from, e.original, e.hash);
+      if (aside) fs.rmSync(aside, { force: true });
+      e.restored = new Date().toISOString(); restored++; save();
+    } catch (err) {
+      if (aside && !occupied(e.original)) fs.renameSync(aside, e.original);
+      skipped++; log(`skip: ${err.message}`);
+    }
   }
   save();
   if (m.entries.every((x) => x.restored)) fs.rmSync(dir, { recursive: true, force: true });
@@ -333,7 +347,9 @@ clean without --apply is a dry run. --apply asks three times before moving anyth
 then gives you 15 seconds to undo. Moved files stay in the quarantine folder until you
 restore them or purge them. Only copies marked "toss" are ever moved.
 --action hardlink or reflink also puts a link to the kept copy where each duplicate was, so
-every path keeps working. Hardlinks need the same drive; reflinks need Btrfs, XFS, ZFS 2.2+ or APFS.
+every path keeps working. Hardlinks need the same drive, and an edit through either path changes
+both. Reflinks are independent copies that share space; they need Btrfs, XFS, ZFS 2.2+ with block
+cloning on, or APFS, and are not available on Windows.
 `;
 
 function args(argv, spec) {
