@@ -210,3 +210,36 @@ test('unknown actions are refused', async (t) => {
   assert.deepEqual(ACTIONS, ['quarantine', 'hardlink', 'reflink']);
   await assert.rejects(applyPlan(planFromReport(report), { quarantine: q, action: 'delete' }), /Unknown action/);
 });
+
+test('backup copies are only planned with --touch-backups, and at least 2 copies always survive', async (t) => {
+  const { report, base, photos, vault } = setup(t);
+  assert.equal(planFromReport(report).backupFiles, 0);
+  // Three copies (keeper, scratch, vault). Moving scratch leaves 2, so the backup stays at min 2.
+  assert.equal(planFromReport(report, { touchBackups: true }).backupFiles, 0);
+  assert.throws(() => planFromReport(report, { touchBackups: true, minCopies: 1 }), /2 or more/);
+  // A second backup copy lets one go.
+  fs.copyFileSync(path.join(vault, 'beach.jpg'), path.join(vault, 'beach again.jpg'));
+  const r = spawnSync(process.execPath, [cli, 'scan', '--root', photos, '--role', 'primary', '--root', vault, '--role', 'backup',
+    '--machine', 'pc', '--details', '--hash-all', '--out', path.join(base, 'scan3')], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr);
+  const rep3 = JSON.parse(fs.readFileSync(path.join(base, 'scan3', 'report.json'), 'utf8'));
+  const plan = planFromReport(rep3, { touchBackups: true });
+  assert.equal(plan.backupFiles, 1);
+  assert.equal(await confirmApply(plan, answers('1', 'MOVE', 'nope', 'y')), false, 'BACKUPS must be typed');
+  assert.equal(await confirmApply(plan, answers('1', 'MOVE', 'BACKUPS', 'y')), true);
+});
+
+test('touch-backups never takes a backup copy that a protect or keepCopies rule covers', async (t) => {
+  const { base, photos, vault } = setup(t);
+  for (const n of ['b1', 'b2', 'b3']) { fs.mkdirSync(path.join(vault, n)); fs.copyFileSync(path.join(vault, 'beach.jpg'), path.join(vault, n, 'beach.jpg')); }
+  fs.rmSync(path.join(vault, 'beach.jpg'));
+  const rules = path.join(base, 'rules.json');
+  fs.writeFileSync(rules, JSON.stringify({ protect: ['**/b1/**'], keepCopies: ['**/b2/**'] }));
+  const r = spawnSync(process.execPath, [cli, 'scan', '--root', photos, '--role', 'primary', '--root', vault, '--role', 'backup',
+    '--machine', 'pc', '--details', '--hash-all', '--rules', rules, '--out', path.join(base, 'scan4')], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr);
+  const plan = planFromReport(JSON.parse(fs.readFileSync(path.join(base, 'scan4', 'report.json'), 'utf8')), { touchBackups: true });
+  const moved = plan.items.flatMap((i) => i.paths);
+  assert.ok(moved.every((p) => !/\/b1\/|\/b2\//.test(p)), moved.join(', '));
+  assert.equal(plan.backupFiles, 1, 'only the unprotected b3 copy');
+});

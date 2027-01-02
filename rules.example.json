@@ -1,8 +1,30 @@
 {
-  "skip": ["**/cache/**"],
-  "protect": ["**/originals/**"],
-  "keepCopies": ["**/backups/**"],
-  "prefer": ["**/library/**"],
-  "roles": [{"pattern": "**/downloads/**", "role": "downloads"}],
-  "minSize": 1
+  "skip": [
+    "**/cache/**"
+  ],
+  "protect": [
+    "**/originals/**"
+  ],
+  "keepCopies": [
+    "**/backups/**"
+  ],
+  "prefer": [
+    "**/library/**"
+  ],
+  "roles": [
+    {
+      "pattern": "**/downloads/**",
+      "role": "downloads"
+    }
+  ],
+  "minSize": 1,
+  "include": [
+    "photos",
+    "video",
+    ".psd"
+  ],
+  "exclude": [
+    "archives"
+  ],
+  "maxSize": 53687091200
 }

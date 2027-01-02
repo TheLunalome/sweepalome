@@ -244,3 +244,16 @@ test('CLI arguments', () => {
   assert.throws(() => parseArgs(['--role', 'media']), /after a --root/);
   assert.throws(() => parseArgs(['--root', '/a', '--role', 'gold']), /Unknown role/);
 });
+
+test('include, exclude, presets and max size limit what is listed', async () => {
+  const { compileRules, inScope, PRESETS } = await import('../src/lib.mjs');
+  const photos = compileRules(PRESETS.photos);
+  assert.equal(inScope(photos, '/a/IMG_1.JPG', 10), true);
+  assert.equal(inScope(photos, '/a/movie.mkv', 10), false);
+  const mixed = compileRules({ include: ['video', '.psd'], exclude: ['mkv'], maxSize: 100 });
+  assert.equal(inScope(mixed, '/a/art.psd', 10), true);
+  assert.equal(inScope(mixed, '/a/movie.mkv', 10), false);
+  assert.equal(inScope(mixed, '/a/movie.mp4', 1000), false);
+  assert.throws(() => compileRules({ include: ['nope!'] }), /Unknown kind/);
+  assert.equal(inScope(compileRules({}), '/a/noext', 5), true);
+});

@@ -90,6 +90,8 @@ Want every path to keep working? Replace each duplicate with a link to the kept 
 sweepalome clean --report ./scan/report.json --apply --quarantine ./quarantine --action hardlink
 ```
 
+Backup copies are off-limits by default. If a backup drive holds extra copies you want gone, add `--touch-backups`. Cleanup then also takes backup copies, but always leaves at least 2 copies of every file (raise it with `--min-copies 3`), and asks you to type BACKUPS too.
+
 `--action reflink` does the same with copy-on-write clones on Btrfs, XFS, APFS, and ZFS 2.2+ with block cloning turned on (not on Windows). Either way the original still goes to quarantine first, so restore works, and the space comes back when you purge. Hardlinks need the duplicate and the kept copy on the same drive, and an edit through either path changes both; reflinks stay independent.
 
 The report comes from `sweepalome scan --details`. Cleanup works on one machine's scan, so a copy on another drive is never moved from a merge. Put the quarantine folder on the same drive as the files to make moves instant.
@@ -165,6 +167,16 @@ sweepalome scan --root ./photos --out ../first-scan
 ```
 
 Open `first-scan/summary.json` for file and byte counts, read errors, duplicate groups and bytes worth reviewing. This default report holds numbers only. Add `--details` for **private** reports with paths, device labels and hashes. See [data handling](SECURITY.md).
+
+## Choose what gets scanned
+
+Start from a preset, then narrow it:
+
+```sh
+sweepalome scan --root /volume1/photos --preset photos --out ./scan --details
+```
+
+Presets: `safe` (everything, the default), `photos`, `media` (video and audio over 1 MB), `documents`, `assets` (design and 3D files plus media). You can also pass `--include` or `--exclude` with kinds (`photos`, `video`, `audio`, `documents`, `archives`, `assets`, `code`) or extensions like `.psd`, and `--max-size` in bytes. A `--rules` file can hold the same keys (`include`, `exclude`, `maxSize`) next to keep rules, and it wins over the preset. See [rules.example.json](rules.example.json).
 
 ## Compare machines and offline drives
 

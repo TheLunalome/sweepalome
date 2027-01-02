@@ -3,7 +3,7 @@
 // a new folder outside the scanned roots. It never deletes or moves anything.
 //
 import fs from 'node:fs';
-import { scan, human, ROLES, isDirectRun } from './lib.mjs';
+import { scan, human, ROLES, PRESETS, FILE_KINDS, isDirectRun } from './lib.mjs';
 import { prepareOutDir, writeReport } from './out.mjs';
 
 const HELP = `Usage: sweepalome scan --root <dir> [--role <role>] ... --out <new dir> [options]
@@ -14,6 +14,10 @@ const HELP = `Usage: sweepalome scan --root <dir> [--role <role>] ... --out <new
   --machine <name>    label for this machine in the catalog (use a different alias per device)
   --details           include private paths and hashes in reports and catalog
   --rules <file>      JSON keep rules (see rules.example.json)
+  --preset <name>     starting rules: ${Object.keys(PRESETS).join(', ')} (your --rules file wins)
+  --include <kinds>   only these kinds or extensions, comma separated: ${Object.keys(FILE_KINDS).join(', ')}, or .ext
+  --exclude <kinds>   leave out these kinds or extensions
+  --max-size <bytes>  leave out files bigger than this
   --min-size <bytes>  ignore smaller files when hashing (default 1)
   --chunk <bytes>     head and tail size for the partial hash (default 65536)
   --hash-all          full hash of every file, so catalogs can be merged across machines
@@ -31,6 +35,10 @@ export function parseArgs(argv) {
     else if (a === '--out') o.out = v();
     else if (a === '--machine') o.machine = v();
     else if (a === '--rules') o.rulesFile = v();
+    else if (a === '--preset') { o.preset = v(); if (!PRESETS[o.preset]) throw new Error(`Unknown preset ${o.preset}. Use one of: ${Object.keys(PRESETS).join(', ')}`); }
+    else if (a === '--include') o.include = v().split(',').map((x) => x.trim()).filter(Boolean);
+    else if (a === '--exclude') o.exclude = v().split(',').map((x) => x.trim()).filter(Boolean);
+    else if (a === '--max-size') o.maxSize = Number(v());
     else if (a === '--min-size') o.minSize = Number(v());
     else if (a === '--chunk') o.chunk = Number(v());
     else if (a === '--jobs') o.jobs = Number(v());
@@ -41,12 +49,16 @@ export function parseArgs(argv) {
     else if (a === '--help' || a === '-h') o.help = true;
     else throw new Error(`Unknown option ${a}`);
   }
-  for (const [key, max] of [['jobs', 64], ['chunk', 16777216], ['minSize', Number.MAX_SAFE_INTEGER]]) {
+  for (const [key, max] of [['jobs', 64], ['chunk', 16777216], ['minSize', Number.MAX_SAFE_INTEGER], ['maxSize', Number.MAX_SAFE_INTEGER]]) {
     if (o[key] !== undefined && (!Number.isSafeInteger(o[key]) || o[key] < 1 || o[key] > max))
       throw new Error('Invalid ' + key + ' (expected 1 to ' + max + ')');
   }
   if (o.rulesFile) o.rules = JSON.parse(fs.readFileSync(o.rulesFile, 'utf8'));
+  if (o.preset) o.rules = { ...PRESETS[o.preset], ...o.rules };
+  if (o.include) o.rules = { ...o.rules, include: o.include };
+  if (o.exclude) o.rules = { ...o.rules, exclude: o.exclude };
   if (Number.isFinite(o.minSize)) o.rules = { ...o.rules, minSize: o.minSize };
+  if (Number.isFinite(o.maxSize)) o.rules = { ...o.rules, maxSize: o.maxSize };
   return o;
 }
 
