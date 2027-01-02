@@ -226,7 +226,7 @@ button:disabled{opacity:.6;cursor:wait}
 <div class="metrics" id="metrics" aria-live="polite"></div>
 <div id="warning" class="notice" hidden></div>
 <div id="scope" role="status"></div><div id="groups"></div><button class="link" id="more" hidden>Show more groups</button>
-<div class="notice">Check snapshot dates where available. Otherwise age is unknown. A match cannot confirm drive health. Review bytes are not guaranteed savings. Verify backups first. Sweepalome never deletes files.</div>
+<div class="notice">Check snapshot dates where available. Otherwise age is unknown. A match cannot confirm drive health. Review bytes are not guaranteed savings. Verify backups first. This viewer never changes your files.</div>
 </section>
 <section id="compare">
 <div class="kicker">No install needed</div>
@@ -269,6 +269,9 @@ function disk(i){
 }
 $('scene').innerHTML='<svg role="img" aria-label="Three unplugged drives with matching catalogs" viewBox="0 0 650 380"><path class="match" d="M110 116V55Q110 38 127 38H523Q540 38 540 55V110M325 38V146" stroke="#354de4" stroke-width="3" fill="none"/><rect x="230" y="15" width="190" height="46" rx="23" fill="#171f33"/><text x="325" y="44" fill="white" font-size="17" font-weight="bold" text-anchor="middle" font-family="monospace">3 SNAPSHOTS</text>'+colors.map((_,i)=>disk(i)).join('')+'</svg>';
 const VERSION = 1;
+// Marker file at the top of every quarantine folder. Scans skip any folder that holds it.
+const QUARANTINE_MARKER = '.sweepalome-quarantine';
+
 const ROLES = ['primary', 'media', 'unknown', 'scratch', 'downloads', 'backup'];
 
 // Folders that are never read. Snapshots and backup stores hold copies on purpose, recycle bins are

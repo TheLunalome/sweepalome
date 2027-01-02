@@ -6,6 +6,7 @@ import { isDirectRun } from './lib.mjs';
 import { main as scanMain } from './scan.mjs';
 import { main as mergeMain } from './merge.mjs';
 import { main as importMain } from './import.mjs';
+import { cleanMain, restoreMain, purgeMain } from './clean.mjs';
 
 /* global __SWEEPALOME_VERSION__ */
 export function version() {
@@ -21,12 +22,16 @@ Commands:
   merge    compare saved catalogs offline, even after the drives are unplugged
            (run "sweepalome merge --help")
   import   turn a hashdeep checksum file into a catalog you can merge (run "sweepalome import --help")
+  clean    dry run, then move confirmed duplicates to a quarantine folder (run "sweepalome clean --help")
+  restore  put quarantined files back where they were
+  purge    permanently delete quarantine batches older than 30 days, after confirmations
 
 Options:
   --help, -h     show this help
   --version, -v  show the version
 
-Sweepalome only reads files. It never deletes, moves or links anything.
+Scans only read files. Files move only after "sweepalome clean --apply" and three confirmations,
+and stay restorable in quarantine until you purge them.
 `;
 
 export async function main(argv) {
@@ -34,6 +39,9 @@ export async function main(argv) {
   if (cmd === 'scan') return scanMain(rest);
   if (cmd === 'merge') return mergeMain(rest);
   if (cmd === 'import') return importMain(rest);
+  if (cmd === 'clean') return cleanMain(rest);
+  if (cmd === 'restore') return restoreMain(rest);
+  if (cmd === 'purge') return purgeMain(rest);
   if (cmd === '--version' || cmd === '-v') { process.stdout.write(version() + '\n'); return 0; }
   process.stdout.write(HELP);
   if (!cmd || cmd === '--help' || cmd === '-h' || cmd === 'help') return 0;

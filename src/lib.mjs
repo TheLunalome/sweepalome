@@ -19,6 +19,9 @@ export function isDirectRun(moduleUrl) {
 }
 
 export const VERSION = 1;
+// Marker file at the top of every quarantine folder. Scans skip any folder that holds it.
+export const QUARANTINE_MARKER = '.sweepalome-quarantine';
+
 export const ROLES = ['primary', 'media', 'unknown', 'scratch', 'downloads', 'backup'];
 
 // Folders that are never read. Snapshots and backup stores hold copies on purpose, recycle bins are
@@ -245,6 +248,8 @@ export async function walk(roots, rules, opts = {}, log = () => {}) {
       t.dirs++;
       let entries;
       try { entries = await fsp.readdir(dir, { withFileTypes: true }); } catch (e) { errors.push({ path: norm(dir), code: e.code || 'ERR' }); continue; }
+      // A Sweepalome quarantine folder holds files that are already on their way out: never read it.
+      if (entries.some((e) => e.name === QUARANTINE_MARKER)) { t.skippedDirs++; continue; }
       for (const ent of entries) {
         const full = path.join(dir, ent.name);
         // A backslash is a legal filename character on POSIX.

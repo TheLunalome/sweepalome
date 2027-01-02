@@ -1,6 +1,6 @@
 # Sweepalome
 
-**Find every copy of every file across your homelab, even on drives that are unplugged.** Scan each server, PC, NAS share or USB drive once. Compare the saved catalogs whenever you like. Sweepalome only reads: it never deletes, moves or links a file.
+**Find every copy of every file across your homelab, even on drives that are unplugged.** Scan each server, PC, NAS share or USB drive once. Compare the saved catalogs whenever you like. Scans only read. Nothing moves unless you confirm it three times, and even then it goes to a quarantine folder you can undo.
 
 [![Tests](https://github.com/TheLunalome/sweepalome/actions/workflows/test.yml/badge.svg)](https://github.com/TheLunalome/sweepalome/actions/workflows/test.yml)
 [![Release](https://img.shields.io/github/v/release/TheLunalome/sweepalome)](https://github.com/TheLunalome/sweepalome/releases/latest)
@@ -49,11 +49,42 @@ Get-FileHash .\sweepalome-1.0.0-windows-x64.zip -Algorithm SHA256
 
 ## Safe by design
 
-- **Read-only.** Scans open files for reading only. Nothing is deleted, moved, renamed or linked, ever. Every result is advice for you to review.
+- **Read-only scans.** `scan`, `merge` and `import` open files for reading only. Every result is advice for you to review.
+- **Cleanup only when you confirm it.** `sweepalome clean` is a dry run until you add `--apply`, then you type the file count, type MOVE and confirm once more. Files go to a quarantine folder, with 15 seconds to undo on the spot and a `restore` command any time after.
+- **Never the last copy, never a backup.** Cleanup only touches copies marked `toss`. It checks size and SHA-256 again right before each move, and skips the file if the kept copy is gone or changed. Backup and protected copies are never touched.
+- **Permanent removal is separate.** `sweepalome purge` only removes quarantine batches older than 30 days, after its own typed confirmations.
 - **Private by default.** A plain scan writes numbers only. Paths, drive labels and hashes appear only with `--details`, in new private files (mode 0600 on Linux and macOS).
 - **Nothing leaves your machine.** No telemetry, no uploads, no account. The browser viewer works offline from one HTML file.
 - **Backups stay backups.** Mark a drive with `--role backup` and its copies are counted as intended, not as waste.
 - **Checked releases.** Every release ships SHA-256 checksums and GitHub build provenance, and every push runs a secret scan.
+
+## Clean up duplicates (optional)
+
+Start with a dry run. It lists exactly what would move and changes nothing:
+
+```sh
+sweepalome clean --report ./scan/report.json
+```
+
+When the list looks right, apply it. You'll type the file count, then MOVE, then confirm:
+
+```sh
+sweepalome clean --report ./scan/report.json --apply --quarantine ./quarantine
+```
+
+Press **U** within 15 seconds to undo. Later, put a batch back with:
+
+```sh
+sweepalome restore --quarantine ./quarantine
+```
+
+After 30 days, empty old batches for good, after another set of confirmations:
+
+```sh
+sweepalome purge --quarantine ./quarantine
+```
+
+The report comes from `sweepalome scan --details`. Cleanup works on one machine's scan, so a copy on another drive is never moved from a merge. Put the quarantine folder on the same drive as the files to make moves instant.
 
 ## Browser version
 

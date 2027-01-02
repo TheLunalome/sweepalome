@@ -2,7 +2,7 @@
 
 Thanks for helping. Sweepalome has two promises that every change keeps:
 
-1. **Read-only.** It never deletes, moves, renames or links a user's files.
+1. **Read-only scans, confirmed cleanup.** Scanning never changes a user's files. Only `clean --apply` moves files, after typed confirmations, into a restorable quarantine. Nothing deletes without `purge` and its own confirmations.
 2. **Private by default.** Default reports hold numbers only. Paths, labels and hashes appear only with `--details`.
 
 ## Good first steps
