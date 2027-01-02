@@ -23,6 +23,8 @@
 !docs/demo.gif
 !docs/demo.tape
 !docs/demo-setup.sh
+!docs/index.html
+!docs/preview.png
 !.github/
 !.github/workflows/
 !.github/workflows/test.yml

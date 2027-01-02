@@ -1,8 +1,16 @@
 # Sweepalome
 
-**Sweep your whole homelab for storage.** Catalog every server, desktop, NAS share and backup drive, then see every copy of every file across all of them, even drives that sit in a drawer. Read-only: Sweepalome never deletes, moves or links anything.
+**Find duplicates across drives you never plug in together.** Scan one drive, unplug it, and scan the next. Compare the saved catalogs offline. Sweepalome never deletes, moves or links your files.
 
-![Two drives scanned separately, compared after both were unplugged](docs/demo.gif)
+[Download the scanner](../../releases) · [Get the offline viewer](../../raw/HEAD/docs/index.html) · [Watch the terminal demo](docs/demo.gif)
+
+![Sweepalome sample report showing three unplugged drives and renamed copies of a movie](docs/preview.png)
+
+## Try it in a minute
+
+Save [docs/index.html](docs/index.html) using GitHub’s **Download raw file** button. Open the file in a modern browser, then choose **Try two files**. Make a copy of a small file, rename it and select both versions. Compare the fingerprints, then try changing one byte. The browser reads up to 64 MiB per file locally. Use the scanner for folders and larger files.
+
+Already have a detailed comparison? **Open report** reads a local `merge.json` up to 32 MiB. The sample is fictional. The viewer sends no data to a server. Close the tab when finished and keep paths and fingerprints out of public screenshots.
 
 ## Why
 
