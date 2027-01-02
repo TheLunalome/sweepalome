@@ -17,7 +17,10 @@ const MANIFEST = 'manifest.json';
 
 // ---------- planning (read-only) ----------
 
-export function planFromReport(report) {
+// touchBackups lets cleanup also take copies on drives marked as backups, but only while at least
+// minCopies (2 or more) copies of that file survive. It is off unless you ask for it.
+export function planFromReport(report, { touchBackups = false, minCopies = 2 } = {}) {
+  if (!Number.isSafeInteger(minCopies) || minCopies < 2) throw new Error('--min-copies must be 2 or more, so the last copy is never touched');
   if (!report || report.tool !== 'sweepalome-scan' || !Array.isArray(report.groups))
     throw new Error('Expected report.json from "sweepalome scan --details".');
   const roots = (report.roots || []).map((r) => r.path);
@@ -25,23 +28,35 @@ export function planFromReport(report) {
   for (const g of report.groups) {
     const keeper = g.copies.find((c) => c.status === 'keep');
     if (!keeper) continue;
+    let left = g.copies.length;
     for (const c of g.copies) {
       if (c.status !== 'toss' || c.role === 'backup') continue;
       items.push({ hash: g.hash, size: g.size, keeper: keeper.paths[0], paths: c.paths.slice() });
+      left--;
+    }
+    if (!touchBackups) continue;
+    for (const c of g.copies) {
+      if (left <= minCopies) break;
+      if (c.status !== 'backup' || c.role !== 'backup' || c.machine !== keeper.machine) continue;
+      items.push({ hash: g.hash, size: g.size, keeper: keeper.paths[0], paths: c.paths.slice(), backup: true });
+      left--;
     }
   }
+  const backupFiles = items.filter((i) => i.backup).reduce((n, i) => n + i.paths.length, 0);
   const files = items.reduce((n, i) => n + i.paths.length, 0);
   const bytes = items.reduce((n, i) => n + i.size, 0);
-  return { machine: report.machine || '', roots, items, files, bytes };
+  return { machine: report.machine || '', roots, items, files, bytes, backupFiles };
 }
 
 export function renderPlan(plan, limit = 200) {
-  const L = [`Dry run: ${plan.files} files, ${human(plan.bytes)} would move to quarantine. Nothing has changed.`, ''];
+  const L = [`Dry run: ${plan.files} files, ${human(plan.bytes)} would move to quarantine. Nothing has changed.`];
+  if (plan.backupFiles) L.push(`${plan.backupFiles} of them are on backup drives, because you used --touch-backups.`);
+  L.push('');
   let shown = 0;
   for (const it of plan.items) {
     for (const p of it.paths) {
       if (shown++ >= limit) break;
-      L.push(`  ${p}  (${human(it.size)}, same as ${it.keeper})`);
+      L.push(`  ${it.backup ? '[backup] ' : ''}${p}  (${human(it.size)}, same as ${it.keeper})`);
     }
   }
   if (plan.files > limit) L.push(`  ... and ${plan.files - limit} more`);
@@ -325,6 +340,7 @@ export async function confirmApply(plan, ask, action = 'quarantine') {
   const what = action === 'quarantine' ? 'move them into quarantine' : `replace them with ${action}s to the kept copy (originals go to quarantine)`;
   if ((await ask(`Type the number of files to move (${plan.files}): `)) !== String(plan.files)) return false;
   if ((await ask(`Type MOVE to ${what}: `)) !== 'MOVE') return false;
+  if (plan.backupFiles && (await ask(`${plan.backupFiles} of these are backup copies. Type BACKUPS to include them: `)) !== 'BACKUPS') return false;
   return /^(y|yes)$/i.test(await ask(`Last check: ${action === 'quarantine' ? 'move' : action} ${plan.files} files (${human(plan.bytes)})? [y/N] `));
 }
 
@@ -340,6 +356,7 @@ export async function confirmPurge(checked, ask) {
 
 const USAGE = `Usage:
   sweepalome clean --report <scan>/report.json [--quarantine <dir>] [--apply] [--action quarantine|hardlink|reflink]
+                   [--touch-backups [--min-copies 2]]
   sweepalome restore --quarantine <dir> [--batch <id>]
   sweepalome purge --quarantine <dir> [--older-than-days 30]
 
@@ -350,6 +367,8 @@ restore them or purge them. Only copies marked "toss" are ever moved.
 every path keeps working. Hardlinks need the same drive, and an edit through either path changes
 both. Reflinks are independent copies that share space; they need Btrfs, XFS, ZFS 2.2+ with block
 cloning on, or APFS, and are not available on Windows.
+Backup copies are never touched unless you add --touch-backups, which still keeps at least
+--min-copies copies (2 or more) and asks you to type BACKUPS as well.
 `;
 
 function args(argv, spec) {
@@ -370,11 +389,12 @@ const needTTY = () => {
 };
 
 export async function cleanMain(argv, ask = lineAsk) {
-  const o = args(argv, { report: 'v', quarantine: 'v', apply: 'flag', action: 'v' });
+  const o = args(argv, { report: 'v', quarantine: 'v', apply: 'flag', action: 'v', 'touch-backups': 'flag', 'min-copies': 'v' });
   const action = o.action || 'quarantine';
   if (!ACTIONS.includes(action)) throw new Error(`--action must be one of ${ACTIONS.join(', ')}`);
   if (o.help || !o.report) { process.stdout.write(USAGE); return o.help ? 0 : 2; }
-  const plan = planFromReport(JSON.parse(fs.readFileSync(o.report, 'utf8')));
+  const minCopies = o['min-copies'] === undefined ? 2 : /^\d+$/.test(o['min-copies']) ? Number(o['min-copies']) : NaN;
+  const plan = planFromReport(JSON.parse(fs.readFileSync(o.report, 'utf8')), { touchBackups: !!o['touch-backups'], minCopies });
   process.stdout.write(renderPlan(plan));
   if (!o.apply) { process.stdout.write('Run again with --apply and --quarantine <dir> to move them.\n'); return 0; }
   if (!o.quarantine) throw new Error('--apply needs --quarantine <dir>.');

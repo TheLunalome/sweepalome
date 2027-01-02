@@ -33,6 +33,39 @@ export const DEFAULT_SKIP = [
   '/proc/**', '/sys/**', '/dev/**', '/run/**',
 ];
 
+// File kinds for include and exclude rules, by extension.
+export const FILE_KINDS = {
+  photos: ['jpg', 'jpeg', 'png', 'heic', 'heif', 'gif', 'webp', 'tif', 'tiff', 'bmp', 'raw', 'dng', 'cr2', 'cr3', 'nef', 'arw', 'orf', 'rw2', 'raf'],
+  video: ['mp4', 'mkv', 'mov', 'avi', 'm4v', 'wmv', 'webm', 'mts', 'm2ts', 'ts', 'mpg', 'mpeg', '3gp'],
+  audio: ['mp3', 'flac', 'm4a', 'aac', 'wav', 'ogg', 'opus', 'wma', 'aiff', 'alac'],
+  documents: ['pdf', 'doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx', 'odt', 'ods', 'odp', 'txt', 'md', 'rtf', 'epub'],
+  archives: ['zip', '7z', 'rar', 'tar', 'gz', 'tgz', 'xz', 'bz2', 'zst', 'iso', 'dmg'],
+  assets: ['psd', 'psb', 'ai', 'eps', 'svg', 'blend', 'fbx', 'obj', 'glb', 'gltf', 'unitypackage', 'uasset', 'ttf', 'otf', 'woff', 'woff2', 'aep', 'prproj', 'drp', 'kra', 'xcf', 'sketch', 'fig'],
+  code: ['js', 'mjs', 'ts', 'py', 'rs', 'go', 'java', 'c', 'cpp', 'h', 'cs', 'rb', 'php', 'sh', 'ps1'],
+};
+
+// Presets fill in rules before your own rules file, so anything you set wins.
+export const PRESETS = {
+  safe: {},
+  photos: { include: ['photos'] },
+  media: { include: ['video', 'audio'], minSize: 1048576 },
+  documents: { include: ['documents'] },
+  assets: { include: ['assets', 'photos', 'video', 'audio'] },
+};
+
+function extSet(list, key) {
+  if (!list) return null;
+  if (!Array.isArray(list)) throw new Error(`${key} must be a list of kinds or extensions`);
+  const out = new Set();
+  for (const x of list) {
+    const v = String(x).toLowerCase();
+    if (FILE_KINDS[v]) FILE_KINDS[v].forEach((e) => out.add(e));
+    else if (/^\.?[a-z0-9]+$/.test(v)) out.add(v.replace(/^\./, ''));
+    else throw new Error(`Unknown kind or extension "${x}" in ${key}. Kinds: ${Object.keys(FILE_KINDS).join(', ')}`);
+  }
+  return out;
+}
+
 export const DEFAULT_JUNK = [
   { pattern: '**/Thumbs.db', kind: 'os-litter' },
   { pattern: '**/.DS_Store', kind: 'os-litter' },
@@ -120,7 +153,20 @@ export function compileRules(raw = {}) {
     suspiciousExt: new Set((sus.extensions || []).map((e) => String(e).toLowerCase().replace(/^\./, ''))),
     suspiciousUnder: compileList(sus.under),
     minSize: Number.isFinite(r.minSize) ? r.minSize : 1,
+    maxSize: Number.isFinite(r.maxSize) ? r.maxSize : Infinity,
+    include: extSet(r.include, 'include'),
+    exclude: extSet(r.exclude, 'exclude'),
   };
+}
+
+// Whether a file is in scope for the include, exclude and size rules. Out-of-scope files are not listed at all.
+export function inScope(rules, p, size) {
+  if (size > rules.maxSize) return false;
+  if (!rules.include && !rules.exclude) return true;
+  const base = p.slice(p.lastIndexOf('/') + 1), dot = base.lastIndexOf('.');
+  const ext = dot > 0 ? base.slice(dot + 1).toLowerCase() : '';
+  if (rules.exclude && rules.exclude.has(ext)) return false;
+  return !rules.include || rules.include.has(ext);
 }
 
 export const isSkipped = (rules, p, isDir) => anyMatch(rules.skip, p) || (isDir && anyMatch(rules.skip, p + '/'));
@@ -268,6 +314,7 @@ export async function walk(roots, rules, opts = {}, log = () => {}) {
         if (!st.isFile()) { t.special++; continue; }
         if (isSkipped(rules, p, false)) continue;
         const size = Number(st.size);
+        if (!inScope(rules, p, size)) { t.outOfScope = (t.outOfScope || 0) + 1; continue; }
         t.files++; t.bytes += size;
         files.push({
           path: p, size, mtimeMs: Number(st.mtimeMs), id: idOf(st, p), nlink: Number(st.nlink),
