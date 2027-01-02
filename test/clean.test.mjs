@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { planFromReport, applyPlan, restoreBatch, listBatches, purgeCandidates, purgeBatches, confirmApply, confirmPurge, cleanMain } from '../src/clean.mjs';
+import { planFromReport, applyPlan, restoreBatch, listBatches, purgeCandidates, purgeBatches, purgeSafety, confirmApply, confirmPurge, cleanMain } from '../src/clean.mjs';
 
 const cli = fileURLToPath(new URL('../src/cli.mjs', import.meta.url));
 
@@ -90,10 +90,71 @@ test('purge needs age and its own confirmations', async (t) => {
   assert.equal(purgeCandidates(q, 30).length, 0, 'fresh batches are kept 30 days');
   const old = purgeCandidates(q, 30, Date.now() + 31 * 86400000);
   assert.equal(old.length, 1);
-  assert.equal(await confirmPurge(old, answers('1', 'purge', 'y')), false);
-  assert.equal(await confirmPurge(old, answers('1', 'PURGE', 'y')), true);
-  assert.deepEqual(purgeBatches(old), { batches: 1, files: 1 });
+  const checked = await purgeSafety(old);
+  assert.equal(await confirmPurge(checked, answers('1', 'purge', 'y')), false);
+  assert.equal(await confirmPurge(checked, answers('1', 'PURGE', 'y')), true);
+  assert.deepEqual(purgeBatches(checked), { batches: 1, files: 1, held: 0 });
   assert.equal(listBatches(q).length, 0);
+});
+
+test('purge keeps a quarantined copy whose keeper is gone', async (t) => {
+  const { report, q, photos } = setup(t);
+  await applyPlan(planFromReport(report), { quarantine: q });
+  fs.rmSync(path.join(photos, 'beach.jpg'));
+  const checked = await purgeSafety(purgeCandidates(q, 0, Date.now() + 1000));
+  assert.equal(checked[0].safe.length, 0);
+  assert.equal(checked[0].held.length, 1);
+  assert.equal(await confirmPurge(checked, answers('0', 'PURGE', 'y')), false, 'nothing safe to purge');
+  assert.equal(listBatches(q).length, 1);
+});
+
+test('a keeper reached through a symlink is never moved as its own duplicate', async (t) => {
+  const { report, q, photos, scratch } = setup(t);
+  const plan = planFromReport(report);
+  // After the scan, replace scratch with a link to photos, so the "copy" path now names the keeper.
+  const copyName = path.basename(plan.items[0].paths[0]);
+  fs.renameSync(path.join(photos, 'beach.jpg'), path.join(photos, copyName));
+  fs.rmSync(scratch, { recursive: true });
+  fs.symlinkSync(photos, scratch);
+  plan.items[0].keeper = path.join(photos, copyName);
+  const r = await applyPlan(plan, { quarantine: q });
+  assert.equal(r.moved, 0);
+  assert.ok(fs.existsSync(path.join(photos, copyName)));
+});
+
+test('a hardlink of the keeper is never moved', async (t) => {
+  const { report, q, photos, scratch } = setup(t);
+  const plan = planFromReport(report);
+  fs.rmSync(plan.items[0].paths[0]);
+  fs.linkSync(path.join(photos, 'beach.jpg'), plan.items[0].paths[0]);
+  const r = await applyPlan(plan, { quarantine: q });
+  assert.equal(r.moved, 0);
+  assert.ok(fs.existsSync(path.join(scratch, 'beach copy.jpg')));
+});
+
+test('a quarantine folder inside a scanned root is refused, and scans skip quarantine folders', async (t) => {
+  const { report, scratch, base, photos, vault } = setup(t);
+  await assert.rejects(applyPlan(planFromReport(report), { quarantine: path.join(scratch, 'q') }), /overlaps/);
+  await assert.rejects(applyPlan(planFromReport(report), { quarantine: base }), /overlaps/);
+  assert.ok(fs.existsSync(path.join(scratch, 'beach copy.jpg')));
+  const q = path.join(base, 'quarantine');
+  await applyPlan(planFromReport(report), { quarantine: q });
+  const r = spawnSync(process.execPath, [cli, 'scan', '--root', photos, '--root', q, '--root', vault, '--role', 'backup', '--details', '--hash-all', '--out', path.join(base, 'scan2')], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr);
+  const again = planFromReport(JSON.parse(fs.readFileSync(path.join(base, 'scan2', 'report.json'), 'utf8')));
+  assert.equal(again.files, 0, 'quarantined copies are never seen again');
+});
+
+test('a pending entry left by a crash is still restorable', async (t) => {
+  const { report, q, scratch } = setup(t);
+  const r = await applyPlan(planFromReport(report), { quarantine: q });
+  const mf = path.join(r.dir, 'manifest.json');
+  const m = JSON.parse(fs.readFileSync(mf, 'utf8'));
+  m.entries[0].pending = true;
+  fs.writeFileSync(mf, JSON.stringify(m));
+  const back = await restoreBatch(r.dir);
+  assert.equal(back.restored, 1);
+  assert.ok(fs.existsSync(path.join(scratch, 'beach copy.jpg')));
 });
 
 test('clean without --apply changes nothing, and --apply without a terminal refuses', async (t) => {

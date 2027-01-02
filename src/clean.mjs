@@ -11,7 +11,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import readline from 'node:readline';
-import { fullHash, human, isDirectRun } from './lib.mjs';
+import { fullHash, human, isDirectRun, QUARANTINE_MARKER } from './lib.mjs';
 
 const MANIFEST = 'manifest.json';
 
@@ -20,6 +20,7 @@ const MANIFEST = 'manifest.json';
 export function planFromReport(report) {
   if (!report || report.tool !== 'sweepalome-scan' || !Array.isArray(report.groups))
     throw new Error('Expected report.json from "sweepalome scan --details".');
+  const roots = (report.roots || []).map((r) => r.path);
   const items = [];
   for (const g of report.groups) {
     const keeper = g.copies.find((c) => c.status === 'keep');
@@ -31,7 +32,7 @@ export function planFromReport(report) {
   }
   const files = items.reduce((n, i) => n + i.paths.length, 0);
   const bytes = items.reduce((n, i) => n + i.size, 0);
-  return { machine: report.machine || '', items, files, bytes };
+  return { machine: report.machine || '', roots, items, files, bytes };
 }
 
 export function renderPlan(plan, limit = 200) {
@@ -49,48 +50,110 @@ export function renderPlan(plan, limit = 200) {
 
 // ---------- moving safely ----------
 
+// Returns the file's identity when it is a regular file with this size and hash, else null.
 async function sameContent(p, size, hash) {
   try {
     const st = fs.lstatSync(p);
-    if (!st.isFile() || st.size !== size) return false;
-    return (await fullHash(p)).hash === hash;
-  } catch { return false; }
+    if (!st.isFile() || st.size !== size) return null;
+    if ((await fullHash(p)).hash !== hash) return null;
+    return { dev: st.dev, ino: st.ino, real: fs.realpathSync(p) };
+  } catch { return null; }
+}
+
+// Two paths are one file when they resolve to the same place or share an inode.
+const sameFile = (a, b) => a.real === b.real || (a.ino !== 0 && a.dev === b.dev && a.ino === b.ino);
+
+// Unlike existsSync, this sees a dangling symlink too.
+const occupied = (p) => { try { fs.lstatSync(p); return true; } catch { return false; } };
+
+const inside = (child, parent) => {
+  const rel = path.relative(parent, child);
+  return rel === '' || (rel !== '..' && !rel.startsWith('..' + path.sep) && !path.isAbsolute(rel));
+};
+
+// True when p sits in a Sweepalome quarantine folder.
+function inQuarantine(p) {
+  for (let d = path.dirname(path.resolve(p)); ; d = path.dirname(d)) {
+    if (occupied(path.join(d, QUARANTINE_MARKER))) return true;
+    if (path.dirname(d) === d) return false;
+  }
+}
+
+function realOrResolved(p) {
+  let cur = path.resolve(p), tail = '';
+  while (!fs.existsSync(cur)) { tail = path.join(path.basename(cur), tail); const up = path.dirname(cur); if (up === cur) break; cur = up; }
+  try { return path.join(fs.realpathSync(cur), tail); } catch { return path.resolve(p); }
+}
+
+// The quarantine must not overlap any scanned root, or a later scan could pick a quarantined copy as the keeper.
+export function checkQuarantine(quarantine, roots) {
+  const q = realOrResolved(quarantine);
+  for (const r of roots) {
+    const rr = realOrResolved(r);
+    if (inside(q, rr) || inside(rr, q)) throw new Error(`Quarantine folder ${q} overlaps the scanned folder ${rr}. Pick a folder outside every scanned root.`);
+  }
+  return q;
 }
 
 // rename when possible; across drives copy, check the copy, then unlink the original.
 async function moveFile(from, to, hash) {
   fs.mkdirSync(path.dirname(to), { recursive: true });
-  if (fs.existsSync(to)) throw new Error(`Refusing to overwrite ${to}`);
+  // link() fails with EEXIST instead of replacing, so nothing at `to` is ever overwritten.
+  try { fs.linkSync(from, to); fs.unlinkSync(from); return; }
+  catch (e) { if (e.code === 'EEXIST') throw new Error(`Refusing to overwrite ${to}`); if (!['EXDEV', 'EPERM', 'ENOTSUP', 'EOPNOTSUPP'].includes(e.code)) throw e; }
+  if (occupied(to)) throw new Error(`Refusing to overwrite ${to}`);
   try { fs.renameSync(from, to); return; } catch (e) { if (e.code !== 'EXDEV') throw e; }
+  const st = fs.statSync(from);
   fs.copyFileSync(from, to, fs.constants.COPYFILE_EXCL);
   if ((await fullHash(to)).hash !== hash) { fs.rmSync(to, { force: true }); throw new Error(`Copy check failed for ${from}`); }
+  fs.utimesSync(to, st.atime, st.mtime);
   fs.unlinkSync(from);
 }
 
 const batchId = () => new Date().toISOString().replace(/[-:]/g, '').replace(/\..+/, '') + '-' + crypto.randomBytes(3).toString('hex');
 
 export async function applyPlan(plan, { quarantine, log = () => {} }) {
+  const root = checkQuarantine(quarantine, plan.roots || []);
+  fs.mkdirSync(root, { recursive: true, mode: 0o700 });
+  if (!occupied(path.join(root, QUARANTINE_MARKER))) fs.writeFileSync(path.join(root, QUARANTINE_MARKER), 'Sweepalome quarantine. Scans skip this folder.\n', { flag: 'wx' });
   const id = batchId();
-  const dir = path.join(path.resolve(quarantine), id);
+  const dir = path.join(root, id);
   fs.mkdirSync(path.join(dir, 'files'), { recursive: true, mode: 0o700 });
   const manifest = { tool: 'sweepalome-quarantine', batch: id, createdAt: new Date().toISOString(), machine: plan.machine, entries: [] };
   const save = () => fs.writeFileSync(path.join(dir, MANIFEST), JSON.stringify(manifest, null, 2) + '\n', { mode: 0o600 });
   save();
   let skipped = 0, n = 0;
+  const keeperOk = (it) => (inQuarantine(it.keeper) ? null : sameContent(it.keeper, it.size, it.hash));
   for (const it of plan.items) {
-    if (!(await sameContent(it.keeper, it.size, it.hash))) { skipped += it.paths.length; log(`skip: keeper missing or changed for ${it.keeper}`); continue; }
     for (const p of it.paths) {
-      if (path.resolve(p) === path.resolve(it.keeper)) { skipped++; continue; }
-      if (!(await sameContent(p, it.size, it.hash))) { skipped++; log(`skip: changed or missing ${p}`); continue; }
+      // The keeper is checked again right before every move: it is the copy that must survive.
+      const k = await keeperOk(it);
+      if (!k) { skipped++; log(`skip: keeper missing or changed for ${it.keeper}`); continue; }
+      if (inQuarantine(p)) { skipped++; log(`skip: already in a quarantine folder ${p}`); continue; }
+      const c = await sameContent(p, it.size, it.hash);
+      if (!c) { skipped++; log(`skip: changed or missing ${p}`); continue; }
+      if (sameFile(c, k)) { skipped++; log(`skip: ${p} is the keeper itself (same file by another path)`); continue; }
       const stored = path.join(dir, 'files', String(++n));
+      // Written before the move, so a crash never leaves an unlisted file in quarantine.
+      const entry = { original: p, stored: path.relative(dir, stored), size: it.size, hash: it.hash, keeper: it.keeper, pending: true };
+      manifest.entries.push(entry); save();
       try {
         await moveFile(p, stored, it.hash);
-        manifest.entries.push({ original: p, stored: path.relative(dir, stored), size: it.size, hash: it.hash, keeper: it.keeper });
-        save();
-      } catch (e) { skipped++; log(`skip: ${e.message}`); }
+        if (!(await keeperOk(it))) {
+          await moveFile(stored, p, it.hash);
+          manifest.entries.pop(); save();
+          skipped++; log(`skip: keeper vanished after moving ${p}, so it was put back`);
+          continue;
+        }
+        delete entry.pending; save();
+      } catch (e) {
+        if (!occupied(stored)) { manifest.entries.pop(); save(); }
+        skipped++; log(`skip: ${e.message}`);
+      }
     }
   }
-  return { batch: id, dir, moved: manifest.entries.length, bytes: manifest.entries.reduce((s, e) => s + e.size, 0), skipped };
+  const moved = manifest.entries.filter((e) => !e.pending);
+  return { batch: id, dir, moved: moved.length, bytes: moved.reduce((s, e) => s + e.size, 0), skipped };
 }
 
 function readManifest(dir) {
@@ -109,13 +172,16 @@ export function listBatches(quarantine) {
 export async function restoreBatch(dir, { log = () => {} } = {}) {
   const m = readManifest(dir);
   let restored = 0, skipped = 0;
+  const save = () => fs.writeFileSync(path.join(dir, MANIFEST), JSON.stringify(m, null, 2) + '\n', { mode: 0o600 });
   for (const e of m.entries.filter((x) => !x.restored)) {
     const from = path.join(dir, e.stored);
-    if (fs.existsSync(e.original)) { skipped++; log(`skip: something already exists at ${e.original}`); continue; }
-    try { await moveFile(from, e.original, e.hash); e.restored = new Date().toISOString(); restored++; }
+    // A pending entry whose file never arrived means the move did not happen: the original is still in place.
+    if (e.pending && !occupied(from)) { e.restored = new Date().toISOString(); save(); continue; }
+    if (occupied(e.original)) { skipped++; log(`skip: something already exists at ${e.original}`); continue; }
+    try { await moveFile(from, e.original, e.hash); e.restored = new Date().toISOString(); restored++; save(); }
     catch (err) { skipped++; log(`skip: ${err.message}`); }
   }
-  fs.writeFileSync(path.join(dir, MANIFEST), JSON.stringify(m, null, 2) + '\n', { mode: 0o600 });
+  save();
   if (m.entries.every((x) => x.restored)) fs.rmSync(dir, { recursive: true, force: true });
   return { restored, skipped };
 }
@@ -125,10 +191,34 @@ export function purgeCandidates(quarantine, olderThanDays, now = Date.now()) {
   return listBatches(quarantine).filter((b) => Date.parse(b.createdAt) <= cutoff);
 }
 
-export function purgeBatches(batches) {
-  let files = 0;
-  for (const b of batches) { files += b.entries.filter((e) => !e.restored).length; fs.rmSync(b.dir, { recursive: true, force: true }); }
-  return { batches: batches.length, files };
+// Splits a batch's unrestored entries into ones safe to delete and ones whose keeper is gone or changed.
+// A quarantined copy whose keeper vanished may now be the only copy, so it is never purged.
+export async function purgeSafety(batches) {
+  const out = [];
+  for (const b of batches) {
+    const safe = [], held = [];
+    for (const e of b.entries.filter((x) => !x.restored)) {
+      if (e.pending && !occupied(path.join(b.dir, e.stored))) continue;
+      const k = inQuarantine(e.keeper) ? null : await sameContent(e.keeper, e.size, e.hash);
+      (k ? safe : held).push(e);
+    }
+    out.push({ ...b, safe, held });
+  }
+  return out;
+}
+
+export function purgeBatches(checked) {
+  let files = 0, held = 0;
+  for (const b of checked) {
+    for (const e of b.safe) { fs.rmSync(path.join(b.dir, e.stored), { force: true }); e.purged = new Date().toISOString(); files++; }
+    held += b.held.length;
+    if (!b.held.length) { fs.rmSync(b.dir, { recursive: true, force: true }); continue; }
+    const m = readManifest(b.dir);
+    const gone = new Set(b.safe.map((e) => e.stored));
+    m.entries = m.entries.filter((e) => !gone.has(e.stored));
+    fs.writeFileSync(path.join(b.dir, MANIFEST), JSON.stringify(m, null, 2) + '\n', { mode: 0o600 });
+  }
+  return { batches: checked.length, files, held };
 }
 
 // ---------- prompts ----------
@@ -165,8 +255,8 @@ export async function confirmApply(plan, ask) {
   return /^(y|yes)$/i.test(await ask(`Last check: move ${plan.files} files (${human(plan.bytes)})? [y/N] `));
 }
 
-export async function confirmPurge(batches, ask) {
-  const files = batches.reduce((n, b) => n + b.entries.filter((e) => !e.restored).length, 0);
+export async function confirmPurge(checked, ask) {
+  const files = checked.reduce((n, b) => n + b.safe.length, 0);
   if (!files) return false;
   if ((await ask(`Type the number of files to delete permanently (${files}): `)) !== String(files)) return false;
   if ((await ask('This cannot be undone. Type PURGE: ')) !== 'PURGE') return false;
@@ -209,6 +299,7 @@ export async function cleanMain(argv, ask = lineAsk) {
   process.stdout.write(renderPlan(plan));
   if (!o.apply) { process.stdout.write('Run again with --apply and --quarantine <dir> to move them.\n'); return 0; }
   if (!o.quarantine) throw new Error('--apply needs --quarantine <dir>.');
+  checkQuarantine(o.quarantine, plan.roots);
   if (ask === lineAsk) needTTY();
   if (!(await confirmApply(plan, ask))) { process.stderr.write('Cancelled. Nothing was moved.\n'); return 1; }
   const r = await applyPlan(plan, { quarantine: o.quarantine, log: (m) => process.stderr.write(m + '\n') });
@@ -239,14 +330,18 @@ export async function restoreMain(argv, ask = lineAsk) {
 export async function purgeMain(argv, ask = lineAsk) {
   const o = args(argv, { quarantine: 'v', 'older-than-days': 'v' });
   if (o.help || !o.quarantine) { process.stdout.write(USAGE); return o.help ? 0 : 2; }
-  const days = o['older-than-days'] === undefined ? 30 : Number(o['older-than-days']);
-  if (!Number.isFinite(days) || days < 0) throw new Error('--older-than-days must be 0 or more');
+  const raw = o['older-than-days'];
+  const days = raw === undefined ? 30 : /^\d+$/.test(raw) ? Number(raw) : NaN;
+  if (!Number.isFinite(days)) throw new Error('--older-than-days must be a whole number, 0 or more');
   const batches = purgeCandidates(o.quarantine, days);
   if (!batches.length) { process.stderr.write(`No quarantine batches older than ${days} days.\n`); return 0; }
+  const checked = await purgeSafety(batches);
+  for (const b of checked) for (const e of b.held) process.stderr.write(`kept: ${e.original} (its keeper ${e.keeper} is missing or changed, so this may be the only copy)\n`);
+  if (!checked.some((b) => b.safe.length)) { process.stderr.write('Nothing is safe to purge. Nothing was deleted.\n'); return 1; }
   if (ask === lineAsk) needTTY();
-  if (!(await confirmPurge(batches, ask))) { process.stderr.write('Cancelled. Nothing was deleted.\n'); return 1; }
-  const r = purgeBatches(batches);
-  process.stderr.write(`Permanently deleted ${r.files} files from ${r.batches} batch(es).\n`);
+  if (!(await confirmPurge(checked, ask))) { process.stderr.write('Cancelled. Nothing was deleted.\n'); return 1; }
+  const r = purgeBatches(checked);
+  process.stderr.write(`Permanently deleted ${r.files} files from ${r.batches} batch(es).${r.held ? ` Kept ${r.held} whose keeper is gone.` : ''}\n`);
   return 0;
 }
 
