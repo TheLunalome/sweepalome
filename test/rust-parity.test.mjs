@@ -78,3 +78,22 @@ test('Rust scan refuses an output folder that reaches into a root through ..', {
   assert.ok(!fs.existsSync(path.join(base, 'lab', 'out')));
   assert.ok(!fs.existsSync(path.join(base, 'nope')));
 });
+
+test('Rust rescan with --previous reuses unchanged hashes and rehashes changed files', { skip: !rs && 'set SWEEPALOME_RS' }, (t) => {
+  const base = tree(t);
+  const lab = path.join(base, 'lab');
+  const scan = (out, prev) => spawnSync(rs, ['--root', lab, '--machine', 'pc', '--out', path.join(base, out), ...(prev ? ['--previous', path.join(base, prev, 'catalog.jsonl')] : [])], { encoding: 'utf8' });
+  assert.equal(scan('one').status, 0);
+  const edited = path.join(lab, 'notes', 'b.txt');
+  fs.writeFileSync(edited, 'changed now');
+  fs.utimesSync(edited, new Date(), new Date(Date.now() + 5000));
+  const r = scan('two', 'one');
+  assert.equal(r.status, 0, r.stderr);
+  const three = scan('three');
+  assert.equal(three.status, 0, three.stderr);
+  const a = rows(path.join(base, 'two', 'catalog.jsonl')), b = rows(path.join(base, 'three', 'catalog.jsonl'));
+  assert.deepEqual(a, b, 'a cached rescan matches a fresh one');
+  const sum = JSON.parse(fs.readFileSync(path.join(base, 'two', 'summary.json'), 'utf8'));
+  assert.ok(sum.reusedHashes > 5, `reused ${sum.reusedHashes}`);
+  assert.notEqual(a[edited.split(path.sep).join('/')]?.h ?? a[edited]?.h, rows(path.join(base, 'one', 'catalog.jsonl'))[edited]?.h);
+});

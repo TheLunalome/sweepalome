@@ -40,6 +40,10 @@ struct Args {
     /// Ignore smaller files when hashing (default 1)
     #[arg(long)]
     min_size: Option<u64>,
+    /// An earlier catalog.jsonl of the same folders. Files whose path, size, time and identity are
+    /// unchanged reuse its hashes instead of being read again.
+    #[arg(long)]
+    previous: Option<PathBuf>,
     /// Follow into other filesystems
     #[arg(long)]
     cross_fs: bool,
@@ -323,10 +327,31 @@ fn run() -> Result<(), String> {
     for (i, f) in files.iter().enumerate() { if f.size >= rules.min_size { rep_of.entry(f.id.clone()).or_insert(i); } }
     let mut reps: Vec<usize> = rep_of.values().copied().collect();
     reps.sort_unstable();
+    // Hashes from an earlier catalog, keyed by what would change if the file did.
+    let mut cache: HashMap<(String, u64, i64, String), String> = HashMap::new();
+    if let Some(prev) = &a.previous {
+        let text = fs::read_to_string(prev).map_err(|e| format!("{}: {e}", prev.display()))?;
+        for line in text.lines().filter(|l| !l.is_empty()) {
+            let v: serde_json::Value = serde_json::from_str(line).map_err(|e| format!("{}: {e}", prev.display()))?;
+            if v.get("ch").is_some() || v.get("ur").is_some() { continue; }
+            let (Some(p), Some(sz), Some(m), Some(id), Some(h)) = (v["p"].as_str(), v["s"].as_u64(), v["m"].as_i64(), v["id"].as_str(), v["h"].as_str()) else { continue };
+            if h.len() != 64 { continue; }
+            cache.insert((p.to_string(), sz, m, id.to_string()), h.to_string());
+        }
+    }
     let chunk = a.chunk;
+    let cache = &cache;
+    let reused = std::sync::atomic::AtomicU64::new(0);
+    let reused = &reused;
     let results: Vec<(usize, String, String, bool, bool)> = reps.par_iter().map(|&i| {
         let f = &files[i];
         let partial = if f.size > chunk * 2 { match partial_hash(&f.real, f.size, chunk) { Ok(h) => h, Err(_) => return (i, String::new(), String::new(), false, true) } } else { String::new() };
+        // The partial hash is always read again (it is small and depends on --chunk); the full hash
+        // comes from the earlier catalog when nothing about the file changed.
+        if let Some(h) = cache.get(&(f.path.clone(), f.size, f.mtime_ms, f.id.clone())) {
+            reused.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            return (i, partial, h.clone(), false, false);
+        }
         let hash = match full_hash(&f.real) { Ok(h) => h, Err(_) => return (i, partial, String::new(), false, true) };
         // The file must still be the one we listed: same identity, size and time.
         let changed = match fs::symlink_metadata(&f.real) {
@@ -357,9 +382,10 @@ fn run() -> Result<(), String> {
     write_new(&out.join("catalog.jsonl"), &cat).map_err(|e| e.to_string())?;
     let summary = serde_json::json!({
         "tool": "sweepalome-rs-scan", "readOnly": true, "files": t.files, "bytes": t.bytes, "hashed": rep_of.len(),
-        "errors": errors.len(), "readErrors": read_errors, "seconds": started.elapsed().as_secs_f64(),
+        "errors": errors.len(), "readErrors": read_errors, "reusedHashes": reused.load(std::sync::atomic::Ordering::Relaxed), "seconds": started.elapsed().as_secs_f64(),
     });
     write_new(&out.join("summary.json"), (serde_json::to_string_pretty(&summary).unwrap() + "\n").as_bytes()).map_err(|e| e.to_string())?;
+    if a.previous.is_some() { eprintln!("reused {} hashes from the earlier catalog", reused.load(std::sync::atomic::Ordering::Relaxed)); }
     eprintln!("hashed {} files in {:.1}s; catalog in {}", rep_of.len(), started.elapsed().as_secs_f64(), norm(&out));
     Ok(())
 }
