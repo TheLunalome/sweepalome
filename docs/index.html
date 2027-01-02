@@ -88,27 +88,102 @@ body.loaded .intro{display:none}body.loaded .panel{margin-top:30px}
 #compare .bar{padding:20px 0 0;flex-wrap:nowrap}
 #clear{color:white;font-size:14px;flex-shrink:0}
 @media(max-width:600px){.slots{grid-template-columns:1fr}#compare{padding:20px}.slot{padding:15px}}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.65}
+#deck{border:1.5px solid var(--ink);border-radius:18px;background:white;margin-bottom:36px;overflow:hidden}
+#tickets{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-top:1px dashed #9097ad}
+.ticket{padding:24px 28px;position:relative;border-right:1px dashed #9097ad}
+.ticket:last-child{border:none}
+.ticket b{display:flex;gap:10px;align-items:center;font-size:18px}
+.ticket b:before{content:'';display:block;background:var(--color);width:15px;height:15px;border-radius:4px;border:1.5px solid var(--ink)}
+.ticket code{display:block;margin:12px 0 6px;font:600 16px var(--mono);overflow-wrap:anywhere}
+#lesson{margin:24px auto 18px;border-radius:16px;background:#e7ebff;padding:24px;display:flex;align-items:center;justify-content:space-between;gap:16px}
+#lesson.done{background:#d5f6ea}
+#lesson p{font-size:15px;max-width:650px}
+#lesson button{flex-shrink:0}
+#phase,#deck .kicker{margin-bottom:7px}
+#scope:not(:empty){padding:12px 24px;background:#fff0c7;font-weight:600}
+#report:focus{outline:none}
+.copy small,.name small,.hint{color:#50596e}
+.copies button{font-size:14px;margin:6px}
+.copy div{min-width:0}
+#err:not(:empty){padding:14px;background:#fff1da}
+#deck .bar,#report .bar{gap:10px}
+#compare .link:hover{color:#fff}
+@media(max-width:850px){
+#lesson{align-items:start;flex-direction:column}
+.ticket{padding:15px}
+.actions{flex-wrap:wrap;gap:18px}
+}
+@media(max-width:600px){
+#tickets{grid-template-columns:1fr}
+.ticket{border:0;border-bottom:1px dashed #9097ad;display:grid;grid-template-columns:1fr 1.6fr;align-items:center}
+.ticket b{font-size:15px}
+.ticket code{font-size:14px;margin:0}
+.ticket small{grid-column:2}
+#lesson{margin:10px 0;padding:14px;gap:9px}
+#lesson p{font-size:14px;line-height:1.4;margin-top:5px}
+#role{font-size:15px;padding:10px 13px;margin-bottom:4px}
+#report .bar{padding:12px}
+#filter{width:100%;font-size:16px;padding:7px}
+#report .metrics>div{padding:6px 12px;font-size:12px}
+#report .metrics strong{font-size:21px}
+#report summary{padding:10px;gap:7px}
+#report .copies{margin:0 7px 10px}
+#report .copy{padding:9px;gap:3px;grid-template-columns:1fr auto}
+#report .copy div{grid-row:2;grid-column:1/-1}
+#report .copy small{font-size:12px}
+#report .state{grid-column:2;grid-row:1}
+#report .notice{padding:10px 14px}
+#report h2,#lesson h2{font-size:21px}
+.intro{padding-top:28px}
+#try{font-size:16px;padding:13px 16px}
+#deck .bar{padding:16px}
+}
+
+@media(max-width:600px){
+#lesson:not([hidden]) + #report{margin-top:0}
+#lesson:not([hidden]) + #report .metrics{display:none}
+#lesson:not([hidden]) + #report .bar{padding:9px 10px}
+#lesson:not([hidden]) + #report .label{display:none}
+#phase{font-size:11px;letter-spacing:.4px}
+#lesson:not([hidden]) + #report .copy{grid-template-columns:1fr 1.5fr auto;align-items:center;padding:11px 7px;gap:5px}
+#lesson:not([hidden]) + #report .copy div{grid-row:1;grid-column:2}
+#lesson:not([hidden]) + #report .copy small{display:none}
+#lesson:not([hidden]) + #report .state{grid-column:3;padding:4px;font-size:10px}
+#lesson:not([hidden]) + #report .copy b:before{margin-right:4px}
+#lesson:not([hidden]) + #report .copy{font-size:13px}
+#lesson{scroll-margin-top:8px}
+}
 </style>
 <header>
 <div class="brand"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M2 26 20 16 38 26 20 36Z" fill="#ffb448" stroke="#171f33" stroke-width="2.5"/><path d="M2 19 20 9 38 19 20 29Z" fill="#fff" stroke="#171f33" stroke-width="2.5"/><path d="M2 12 20 2 38 12 20 22Z" fill="#5369ff" stroke="#171f33" stroke-width="2.5"/></svg>Sweepalome</div>
-<nav><a href="#guide">How to scan</a><button class="outline" id="open">Open report <span aria-hidden="true">↗</span></button><input id="file" type="file" accept=".json" hidden></nav>
+<nav><a href="#guide">How to scan</a><button class="outline" id="open">Open catalogs <span aria-hidden="true">↗</span></button><input id="file" type="file" accept=".json,.jsonl" multiple hidden></nav>
 </header>
 <main>
 <div id="err" role="alert"></div>
 <section class="intro">
 <div><div class="kicker">Offline duplicate finder</div>
-<h1>Three drives.<br>One file.<br><em>Unplugged.</em></h1>
-<p>Scan each drive once. Compare saved catalogs after you unplug them, even when the same file has three different names.</p>
-<div class="actions"><button class="primary" id="try">See the match <span>↓</span></button><a href="#compare" class="link">Try two files</a></div>
+<h1>Find copies<br>on <em>unplugged<br>drives.</em></h1>
+<p>Scan one drive at a time. Compare saved snapshots later, even if you renamed the file.</p>
+<div class="actions"><button class="primary" id="try">Try the three-drive demo <span>↓</span></button><a href="#compare" class="link">Try two files</a></div>
 <div class="hint">Read-only &nbsp; / &nbsp; No uploads &nbsp; / &nbsp; Open source</div></div>
 <div class="scene" id="scene"></div></section>
-<section class="panel" id="report" aria-label="Duplicate report">
+<section id="deck" aria-label="Sample catalogs">
+<div class="bar"><div><div class="kicker">Sample · 3 saved catalogs</div><h2>Where else is Coastline.mov?</h2></div><button class="outline" id="run">Compare snapshots →</button></div>
+<div id="tickets"></div>
+</section>
+<div id="lesson" hidden>
+<div><div class="kicker" id="phase"></div><h2 id="question"></h2><p id="explain" role="status"></p></div>
+<button class="primary" id="role"></button>
+</div>
+
+<section hidden tabindex="-1" class="panel" id="report" aria-label="Duplicate report">
 <div class="bar"><div class="label"><h2 id="title">Catalog comparison</h2><span class="tag" id="sample">Sample data</span></div>
-<input id="filter" placeholder="Search files or drives" aria-label="Search files or drives" type="search"></div>
-<div class="metrics" id="metrics"></div>
+<input id="filter" spellcheck="false" autocomplete="off" placeholder="Search files or drives" aria-label="Search files or drives" type="search"></div>
+<div class="metrics" id="metrics" aria-live="polite"></div>
 <div id="warning" class="notice" hidden></div>
-<div id="groups"></div><button class="link" id="more" hidden>Show more groups</button>
-<div class="notice">Review estimates include possible backups. Verify the files and your backups before making changes. Sweepalome never deletes anything.</div>
+<div id="scope" role="status"></div><div id="groups"></div><button class="link" id="more" hidden>Show more groups</button>
+<div class="notice">Snapshot age unknown. A match cannot confirm drive health. Review bytes are not guaranteed savings. Verify backups first. Sweepalome never deletes files.</div>
 </section>
 <section id="compare">
 <div class="kicker">No install needed</div>
@@ -124,8 +199,8 @@ body.loaded .intro{display:none}body.loaded .panel{margin-top:30px}
 <section id="guide"><h2>Compare entire drives with the CLI</h2>
 <div class="steps"><div><div class="num">01 / SCAN</div><h3>Save one catalog per drive</h3><p><a href="https://github.com/TheLunalome/sweepalome/releases" target="_blank" rel="noreferrer">Download Sweepalome</a> and run the first two commands separately. Replace each folder with your own. Save the catalogs outside the scanned folders.</p></div>
 <div><div class="num">02 / UNPLUG</div><h3>Compare the catalogs</h3><p>Safely disconnect the drives. Run the last command where both catalogs are saved. Mark intentional backups with the backup role when scanning.</p></div>
-<div><div class="num">03 / REVIEW</div><h3>Open merge.json</h3><p>Choose <button class="link" id="pick">Open report</button> to explore a detailed merge on this device. Keep reports and catalogs private. They contain paths and fingerprints.</p></div></div>
-<pre>sweepalome scan --root ./photos --machine Studio --role primary --hash-all --details --out ./studio
+<div><div class="num">03 / REVIEW</div><h3>Open saved snapshots</h3><p>Choose <button class="link" id="pick">Open catalogs</button> and select multiple catalog.jsonl files together, or one detailed merge.json. Limit 32 MiB combined. Give each drive a distinct machine name. Keep reports and catalogs private. They contain paths and fingerprints.</p></div></div>
+<button class="outline" id="copy">Copy commands</button><pre>sweepalome scan --root ./photos --machine Studio --role primary --hash-all --details --out ./studio
 sweepalome scan --root ./archive --machine Vault --role backup --hash-all --details --out ./vault
 sweepalome merge --out ./comparison studio/catalog.jsonl vault/catalog.jsonl</pre>
 </section></main>
@@ -149,19 +224,232 @@ function disk(i){
   '<path d="M28 51v11m7-15v11m7-15v11m7-15v11m7-15v11m7-15v11m7-15v11" stroke-width="2.6"/>'+
   '<g stroke="none" fill="#171f33" text-anchor="middle"><text y="137" x="-44" font-family="Arial" font-weight="700" font-size="20">'+names[i]+'</text><text y="156" x="-44" font-family="monospace" font-size="13" letter-spacing="1">OFFLINE</text></g></g>';
 }
-$('scene').innerHTML='<svg role="img" aria-label="Three unplugged drives with matching catalogs" viewBox="0 0 650 380"><path class="match" d="M110 116V55Q110 38 127 38H523Q540 38 540 55V110M325 38V146" stroke="#354de4" stroke-width="3" fill="none"/><rect x="230" y="15" width="190" height="46" rx="23" fill="#171f33"/><text x="325" y="44" fill="white" font-size="17" font-weight="bold" text-anchor="middle" font-family="monospace">✓ SHA-256 MATCH</text>'+colors.map((_,i)=>disk(i)).join('')+'</svg>';
-const GiB=2**30;
-function example(size,files){
-  const copies=files.map(([drive,path,status])=>({machine:names[drive],paths:[path],status}));
-  const reclaimableBytes=copies.filter(c=>c.status==='review').length*size;
-  return {size,copies,reclaimableBytes};
+$('scene').innerHTML='<svg role="img" aria-label="Three unplugged drives with matching catalogs" viewBox="0 0 650 380"><path class="match" d="M110 116V55Q110 38 127 38H523Q540 38 540 55V110M325 38V146" stroke="#354de4" stroke-width="3" fill="none"/><rect x="230" y="15" width="190" height="46" rx="23" fill="#171f33"/><text x="325" y="44" fill="white" font-size="17" font-weight="bold" text-anchor="middle" font-family="monospace">3 SNAPSHOTS</text>'+colors.map((_,i)=>disk(i)).join('')+'</svg>';
+const VERSION = 1;
+const ROLES = ['primary', 'media', 'unknown', 'scratch', 'downloads', 'backup'];
+
+// Folders that are never read. Snapshots and backup stores hold copies on purpose, recycle bins are
+// already on their way out, and reading PBS chunks would touch their access times, which its
+// garbage collection uses to decide what is still in use.
+const DEFAULT_SKIP = [
+  '**/.zfs/**', '**/#snapshot/**', '**/@eaDir/**', '**/#recycle/**', '**/.chunks/**',
+  '**/.git/objects/**', '**/$RECYCLE.BIN/**', '**/System Volume Information/**',
+  '/proc/**', '/sys/**', '/dev/**', '/run/**',
+];
+
+const DEFAULT_JUNK = [
+  { pattern: '**/Thumbs.db', kind: 'os-litter' },
+  { pattern: '**/.DS_Store', kind: 'os-litter' },
+  { pattern: '**/._*', kind: 'os-litter' },
+  { pattern: '**/desktop.ini', kind: 'os-litter' },
+  { pattern: '**/*.tmp', kind: 'temp' },
+  { pattern: '**/~$*', kind: 'temp' },
+  { pattern: '**/*.crdownload', kind: 'partial-download' },
+  { pattern: '**/*.part', kind: 'partial-download' },
+  { pattern: '**/*.!qB', kind: 'partial-download' },
+  { pattern: '**/*.dmp', kind: 'crash-dump' },
+  { pattern: '**/*.log.[0-9]', kind: 'old-log' },
+  { pattern: '**/*.log.*.gz', kind: 'old-log' },
+];
+
+// Whole folders that can be rebuilt. Reported as one item each, never read file by file.
+const DEFAULT_JUNK_DIRS = [
+  { pattern: '**/node_modules', kind: 'rebuildable' },
+  { pattern: '**/__pycache__', kind: 'rebuildable' },
+  { pattern: '**/.pytest_cache', kind: 'rebuildable' },
+];
+
+const DEFAULT_SUSPICIOUS = {
+  extensions: ['exe', 'scr', 'lnk', 'bat', 'cmd', 'msi', 'com', 'pif', 'vbs', 'ps1'],
+  under: ['**/torrents/**', '**/downloads/**', '**/media/**', '**/tv/**', '**/movies/**', '**/anime/**'],
+};
+
+// ---------- paths and globs ----------
+
+const norm = (p) => String(p || '').replace(/\\/g, '/');
+
+// * matches inside one folder, ** across folders, ? one character. Case is ignored, because a rule
+// that protects a folder should still protect it when Windows spells it differently.
+function globToRegex(glob) {
+  const g = norm(glob);
+  let src = '';
+  for (let i = 0; i < g.length; i++) {
+    const c = g[i];
+    if (c === '*') {
+      if (g[i + 1] === '*') {
+        i++;
+        if (g[i + 1] === '/') { i++; src += '(?:.*/)?'; } else src += '.*';
+      } else src += '[^/]*';
+    } else if (c === '?') src += '[^/]';
+    else if (c === '[') {
+      const end = g.indexOf(']', i);
+      if (end > i) { src += '[' + g.slice(i + 1, end).replace(/\\/g, '\\\\') + ']'; i = end; } else src += '\\[';
+    } else src += c.replace(/[.+^${}()|\\]/g, '\\$&');
+  }
+  return new RegExp('^' + src + '$', 'i');
 }
-const demo={machines:names,files:9,unhashed:0,groups:[
-  example(8*GiB,[[0,'/Films/Coastline.mov','keep'],[1,'/Exports/final_final.mov','review'],[2,'/Archive/2025-08.mov','backup']]),
-  example(4*GiB,[[0,'/Projects/Studio.zip','keep'],[1,'/Transfer/Studio copy.zip','review']]),
-  example(512*2**20,[[0,'/Audio/Ocean.wav','keep'],[2,'/Audio/Ocean.wav','backup']]),
-  example(24*2**20,[[0,'/Photos/Sunset.dng','keep'],[2,'/Photos/DSC_0452.dng','backup']])
-]};
+
+function compileList(list) {
+  return (list || []).map((e) => {
+    const o = typeof e === 'string' ? { pattern: e } : { ...e };
+    o.rx = globToRegex(o.pattern);
+    return o;
+  });
+}
+const firstMatch = (list, p) => list.find((e) => e.rx.test(p));
+const anyMatch = (list, p) => list.some((e) => e.rx.test(p));
+
+// ---------- rules ----------
+
+// Rules file shape (all keys optional):
+// { skip: [glob], protect: [glob], keepCopies: [glob], prefer: [glob], roles: [{pattern, role}],
+//   junk: [{pattern, kind}], junkDirs: [{pattern, kind}], suspicious: {extensions, under},
+//   minSize: bytes, noDefaults: false }
+function compileRules(raw = {}) {
+  const r = raw || {};
+  const useDefaults = !r.noDefaults;
+  const roles = (r.roles || []).map((x) => {
+    if (!ROLES.includes(x.role)) throw new Error(`Unknown role "${x.role}". Use one of: ${ROLES.join(', ')}`);
+    return x;
+  });
+  const sus = { ...DEFAULT_SUSPICIOUS, ...(r.suspicious || {}) };
+  return {
+    skip: compileList([...(useDefaults ? DEFAULT_SKIP : []), ...(r.skip || [])]),
+    protect: compileList(r.protect),
+    keepCopies: compileList(r.keepCopies),
+    prefer: compileList(r.prefer),
+    roles: compileList(roles),
+    junk: compileList([...(useDefaults ? DEFAULT_JUNK : []), ...(r.junk || [])]),
+    junkDirs: compileList([...(useDefaults ? DEFAULT_JUNK_DIRS : []), ...(r.junkDirs || [])]),
+    suspiciousExt: new Set((sus.extensions || []).map((e) => String(e).toLowerCase().replace(/^\./, ''))),
+    suspiciousUnder: compileList(sus.under),
+    minSize: Number.isFinite(r.minSize) ? r.minSize : 1,
+  };
+}
+
+const isSkipped = (rules, p, isDir) => anyMatch(rules.skip, p) || (isDir && anyMatch(rules.skip, p + '/'));
+const isProtected = (rules, p) => anyMatch(rules.protect, p);
+
+function copiesOf(files) {
+  const byId = new Map();
+  for (const f of files) {
+    const key = (f.machine ? f.machine + '|' : '') + f.id;
+    if (!byId.has(key)) byId.set(key, { id: key, machine: f.machine || '', size: f.size, nlink: f.nlink, mtimeMs: f.mtimeMs, paths: [], files: [], sharedBlocks: false });
+    const c = byId.get(key);
+    c.paths.push(f.path); c.files.push(f);
+    if (f.sharedBlocks) c.sharedBlocks = true;
+    c.mtimeMs = Math.min(c.mtimeMs, f.mtimeMs);
+  }
+  return [...byId.values()];
+}
+
+const roleRank = (r) => { const i = ROLES.indexOf(r); return i < 0 ? 2 : i; };
+
+// Decides, for one group of identical copies, which copy to keep and what each other copy is.
+// Never says "delete": a copy is a toss candidate, a relink candidate, or kept for a stated reason.
+function planGroup(copies, rules) {
+  const info = copies.map((c) => {
+    const roles = c.files.map((f) => f.role);
+    const role = roles.slice().sort((a, b) => roleRank(a) - roleRank(b))[0] || 'unknown';
+    const prefer = c.paths.reduce((best, p) => { const i = rules.prefer.findIndex((e) => e.rx.test(p)); return i < 0 ? best : Math.min(best, i); }, Infinity);
+    return {
+      ...c, role, prefer,
+      protected: c.files.some((f) => f.protected),
+      intentional: c.files.some((f) => f.keepCopy || f.role === 'backup'),
+      depth: c.paths.reduce((best, p) => Math.min(best, p.split('/').length), Infinity),
+    };
+  });
+  info.sort((a, b) => (a.prefer - b.prefer) || (roleRank(a.role) - roleRank(b.role)) || (Number(b.protected) - Number(a.protected))
+    || (a.depth - b.depth) || (a.mtimeMs - b.mtimeMs) || (a.paths[0] < b.paths[0] ? -1 : 1));
+  const keeper = info[0];
+  let reclaimable = 0, kept = 0;
+  const out = info.map((c, i) => {
+    let status, why;
+    if (i === 0) { status = 'keep'; why = 'suggested keeper'; }
+    else if (c.intentional) { status = 'backup'; why = 'intentional backup copy (keep rule or backup role)'; }
+    else if (c.protected) { status = 'protected'; why = 'matches a protect rule'; }
+    else if (c.sharedBlocks) { status = 'shared-blocks'; why = 'blocks already shared (reflink or clone); removing frees little'; }
+    else if (c.nlink > c.paths.length) { status = 'linked-elsewhere'; why = `has ${c.nlink - c.paths.length} more hardlink(s) outside the scan; removing these paths frees nothing`; }
+    else if (c.machine !== keeper.machine) { status = 'review'; why = 'different machine; verify whether this is a backup'; }
+    else if (c.role === 'downloads' && c.id.split(':')[0] === keeper.id.split(':')[0]) { status = 'relink'; why = 'same device as keeper; review whether a hardlink is appropriate'; }
+    else { status = 'toss'; why = 'identical to the keeper'; }
+    if (status === 'toss' || status === 'relink' || status === 'review') reclaimable += c.size;
+    else if (i > 0) kept += c.size;
+    return { id: c.id, machine: c.machine, status, why, role: c.role, paths: c.paths, size: c.size };
+  });
+  const verdict = reclaimable > 0 ? 'review' : out.some((c) => c.status === 'backup') ? 'intentional' : 'kept';
+  return { keeper: keeper.paths[0], verdict, reclaimableBytes: reclaimable, keptExtraBytes: kept, copies: out };
+}
+
+function duplicateGroups(files, rules) {
+  const byHash = new Map();
+  for (const f of files) {
+    if (!f.hash || f.changed || f.unreadable) continue;
+    const k = f.size + ':' + f.hash;
+    if (!byHash.has(k)) byHash.set(k, []);
+    byHash.get(k).push(f);
+  }
+  const groups = [];
+  for (const [k, fs_] of byHash) {
+    const copies = copiesOf(fs_);
+    if (copies.length < 2) continue;
+    const plan = planGroup(copies, rules);
+    groups.push({ key: k, size: fs_[0].size, hash: fs_[0].hash, copyCount: copies.length, pathCount: fs_.length, ...plan });
+  }
+  groups.sort((a, b) => (b.reclaimableBytes - a.reclaimableBytes) || (b.size - a.size));
+  return groups;
+}
+
+function mergeCatalogs(rows, rawRules = {}) {
+  const rules = compileRules(rawRules);
+  const files = rows.map((r) => ({
+    path: r.p, size: r.s, mtimeMs: r.m, id: r.id, nlink: r.n, role: r.r || 'unknown', machine: r.mc || '', sharedBlocks: !!r.sb, changed: !!r.ch, unreadable: !!r.ur,
+    hash: r.h || '', protected: !!r.pr || isProtected(rules, r.p), keepCopy: !!r.kc || anyMatch(rules.keepCopies, r.p), junk: r.j || '',
+  }));
+  const unhashed = files.filter((f) => !f.hash && f.size >= rules.minSize).length;
+  const groups = duplicateGroups(files, rules);
+  const crossMachine = groups.filter((g) => new Set(g.copies.map((c) => c.machine)).size > 1);
+  return {
+    tool: 'sweepalome-merge', version: VERSION, readOnly: true,
+    machines: [...new Set(files.map((f) => f.machine))],
+    files: files.length, unhashed,
+    duplicates: { groups: groups.length, crossMachine: crossMachine.length, reclaimableBytes: groups.reduce((s, g) => s + g.reclaimableBytes, 0) },
+    groups,
+  };
+}
+
+
+const movie=['Coastline.mov','final_v3.mov','August.mov'];
+const samples=names.map((mc,i)=>{
+ const row=(file,s,id,h,r)=>({mc,p:file,s,m:0,n:1,id,r,h:h.repeat(64)});
+ const list=[row(movie[i],8*2**30,'1','a',['primary','media','unknown'][i])];
+ if(i!==1)list.push(row(i?'DSC_0452.dng':'Sunset.dng',24*2**20,'2','b',i?'backup':'primary'));
+ return list.map(x=>JSON.stringify(x)).join('\n');
+});
+function parseCatalogs(texts){
+ const seen=new Set(),rows=[];
+ for(const text of texts){
+  let machine;
+  const ids=new Map(),paths=new Set();
+  for(const line of text.split(/\r?\n/)){
+   if(!line.trim())continue;
+   const f=JSON.parse(line);
+   if(!f||typeof f.p!=='string'||!f.p||typeof f.mc!=='string'||!f.mc.trim()||f.mc.includes('|')||
+      !number(f.s)||!Number.isFinite(f.m)||!number(f.n)||!f.n||typeof f.id!=='string'||!f.id||
+      !ROLES.includes(f.r)||typeof f.h!=='string'||(f.h&&!/^[0-9a-f]{64}$/.test(f.h))||
+      ['kc','pr','sb','ch','ur'].some(k=>![undefined,0,1].includes(f[k]))||paths.has(f.p))throw Error();
+   if(machine===undefined)machine=f.mc;
+   if(machine!==f.mc)throw Error();
+   const key=f.s+':'+f.h;
+   if(ids.has(f.id)&&ids.get(f.id)!==key)throw Error();
+   ids.set(f.id,key);paths.add(f.p);rows.push(f);
+  }
+  if(!machine||seen.has(machine))throw Error();
+  seen.add(machine);
+ }
+ return rows;
+}
+
 const statusText=new Map([
  ['keep',['Keep','Suggested keeper']],['backup',['Backup','Marked as a backup or covered by a keep rule']],
  ['review',['Review','On another drive. Check whether this is a backup.']],
@@ -170,9 +458,10 @@ const statusText=new Map([
  ['relink',['Review','Possible hardlink on the same device']]
 ]);
 const number=n=>Number.isSafeInteger(n)&&n>=0;
-const valid=m=>m?.tool==='sweepalome-merge'&&m.readOnly===true&&number(m.files)&&number(m.unhashed)&&
+const valid=m=>m?.version===1&&m.tool==='sweepalome-merge'&&m.readOnly===true&&number(m.files)&&number(m.unhashed)&&
  Array.isArray(m.machines)&&m.machines.every(x=>typeof x==='string')&&
  Array.isArray(m.groups)&&m.groups.every(g=>number(g?.size)&&number(g.reclaimableBytes)&&Array.isArray(g.copies)&&g.copies.length>=2&&
+ g.reclaimableBytes===g.copies.filter(c=>['review','relink','toss'].includes(c?.status)).length*g.size&&
  g.copies.every(c=>typeof c?.machine==='string'&&Array.isArray(c.paths)&&c.paths.length&&c.paths.every(p=>typeof p==='string')&&statusText.has(c.status)));
 function bytes(n){
  const u=Math.min(5,Math.max(0,Math.floor(Math.log2(n||1)/10)));
@@ -182,8 +471,9 @@ function add(parent,tag,text='',css=''){
  const el=document.createElement(tag);
  el.textContent=text; el.className=css;parent.append(el);return el;
 }
-let data=demo,limit=30;
-function groupRow(g,expanded){
+let revision=0;
+let data=null,limit=30,marked=false;
+function groupRow(g,expanded,q){
  const d=add($('groups'),'details');d.open=expanded;
  const summary=add(d,'summary');
  const file=g.copies[0].paths[0].split(/[\\/]/).pop();
@@ -192,58 +482,111 @@ function groupRow(g,expanded){
  add(name,'small',g.copies.length+' copies · '+bytes(g.size)+' each');
  add(summary,'span',g.reclaimableBytes?bytes(g.reclaimableBytes)+' to review':'Kept','tiny');
  const body=add(d,'div','','copies');
- for(const c of g.copies){
+ function page(parent,items,draw){
+  let start=0;
+  function next(){
+   const end=Math.min(start+20,items.length);
+   for(;start<end;start++)draw(items[start]);
+   if(start<items.length){
+    const more=add(parent,'button','Show more ('+(items.length-start)+' left)','link');
+    more.onclick=()=>{more.remove();next()};
+   }
+  }
+  next();
+ }
+ page(body,g.copies,c=>{
    const row=add(body,'div','','copy');
    const drive=add(row,'b',c.machine||'Unlabelled');
    drive.style.setProperty('--dot',colors[data.machines.indexOf(c.machine)%3]||'#ddd');
    const desc=add(row,'div');
-   for(const p of c.paths)add(desc,'bdi',p).style.display='block';
+   const hit=q?c.paths.findIndex(p=>p.toLowerCase().includes(q)):-1;
+   const paths=hit>0?[c.paths[hit],...c.paths.slice(0,hit),...c.paths.slice(hit+1)]:c.paths;
+   page(desc,paths,p=>{add(desc,'bdi',p).style.display='block'});
    const [label,why]=statusText.get(c.status);
    add(desc,'small',why);add(row,'span',label,'state '+label.toLowerCase());
- }
+ });
 }
+const sum=groups=>groups.reduce((n,g)=>n+g.reclaimableBytes,0);
 function render(){
  const q=$('filter').value.toLowerCase().trim();
+ $('lesson').hidden=!!q||$('sample').textContent!=='Sample data';
  const match=q?data.groups.filter(g=>g.copies.some(c=>c.machine.toLowerCase().includes(q)||c.paths.some(p=>p.toLowerCase().includes(q)))):data.groups;
+ $('scope').textContent=q?match.length+' matching groups · '+bytes(sum(match))+' to review in these results · '+bytes(sum(data.groups))+' overall':'';
  $('groups').replaceChildren();
- match.slice(0,limit).forEach((g,i)=>groupRow(g,i===0));
- if(!match.length)add($('groups'),'p',q?'No matching paths or drive labels.':'No duplicate groups in this report.','notice');
+ match.slice(0,limit).forEach((g,i)=>groupRow(g,i===0,q));
+ if(!match.length)add($('groups'),'p',q?'No matching paths or drive labels.':'No duplicate groups among the available fingerprints.','notice');
  $('more').hidden=match.length<=limit;
 }
-function show(m){
+function show(m,sample=false){
+ revision++;
  data=m;limit=30;$('filter').value='';$('err').textContent='';
- const live=m!==demo;
- document.body.classList.toggle('loaded',live);
- $('sample').textContent=live?'Private · local':'Sample data';$('open').textContent=live?'Close report ×':'Open report ↗';
- $('metrics').replaceChildren();
- const total=m.groups.reduce((sum,g)=>sum+g.reclaimableBytes,0);
- for(const [value,label] of [[m.machines.length,'Catalogs'],[m.files,'Files listed'],[m.groups.length,'Duplicate groups'],[bytes(total),'To review']]){
+ document.body.classList.toggle('loaded',!!m);
+ $('deck').hidden=!!m;$('report').hidden=!m;$('lesson').hidden=!sample;
+ $('open').textContent=m?'Close report ×':'Open catalogs ↗';
+ $('metrics').replaceChildren();$('groups').replaceChildren();$('warning').textContent=$('scope').textContent='';
+ if(!m){$('try').focus();window.scrollTo(0,0);return}
+ $('sample').textContent=sample?'Sample data':'Private · local';
+ const total=sum(m.groups);
+ for(const [value,label] of [[m.machines.length,'Drive labels'],[m.files,'Paths listed'],[m.groups.length,'Matching groups'],[bytes(total),'Overall to review']]){
   const box=add($('metrics'),'div');add(box,'strong',value.toLocaleString());add(box,'span',label);
  }
  $('warning').hidden=!m.unhashed;
- $('warning').textContent=m.unhashed+' files lack full hashes. Matches may be missing. Check scan errors and use --hash-all.';
+ $('warning').textContent=m.unhashed+' paths lack usable hashes. Matches may be missing. Check scan errors and use --hash-all.';
  render();
 }
 $('filter').oninput=()=>{limit=30;render()};
 $('more').onclick=()=>{limit+=30;render()};
-$('try').onclick=()=>{
- $('filter').value='';render();
- $('report').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
-};
-$('open').onclick=()=>data===demo?$('file').click():show(demo);
+for(const [i,name] of names.entries()){
+ const card=add($('tickets'),'div','','ticket');
+ card.style.setProperty('--color',colors[i]);add(card,'b',name);
+ add(card,'code',movie[i]);add(card,'small','8 GiB · SHA-256 aaa…','hint');
+}
+function demo(backup){
+ marked=backup;
+ const rows=parseCatalogs(samples);
+ if(marked)for(const f of rows)if(f.mc==='Vault')f.r='backup';
+ show(mergeCatalogs(rows),true);
+ $('lesson').classList.toggle('done',marked);
+ $('phase').textContent=marked?'Sample 2/2 · Backup labeled':'Sample 1/2 · Same size + SHA-256';
+ $('question').textContent=marked?'16 GiB → '+bytes(sum(data.groups))+' to review':'One movie. 16 GiB to review.';
+ $('explain').textContent=marked?'You labeled Vault. Only Pocket needs review. No files changed or space was freed.':'A hash can’t identify a backup. What changes if you label Vault?';
+ $('role').textContent=marked?'Undo backup label':'Mark Vault as backup';
+ $('role').focus({preventScroll:true});$('lesson').scrollIntoView();
+}
+$('try').onclick=$('run').onclick=()=>demo(false);
+$('role').onclick=()=>demo(!marked);
+$('open').onclick=()=>data?show(null):$('file').click();
 $('pick').onclick=()=>$('file').click();
 $('file').onchange=async()=>{
- const file=$('file').files[0];$('file').value='';if(!file)return;
+ const files=Array.from($('file').files);$('file').value='';if(!files.length)return;
+ show(null);
+ const current=revision;
+ const large=files.reduce((n,f)=>n+f.size,0)>32*2**20;
+ $('err').textContent='Reading locally…';
  try{
-  if(file.size>32*1024*1024)throw Error('limit');
-  const m=JSON.parse(await file.text());if(!valid(m))throw Error('format');
-  show(m);
+  if(large)throw Error();
+  const texts=await Promise.all(files.map(f=>f.text()));
+  if(current!==revision)return;
+  let m;
+  if(files.length===1&&/\.json$/i.test(files[0].name))m=JSON.parse(texts[0]);
+  else{
+   const rows=parseCatalogs(texts);
+   m=mergeCatalogs(rows);
+   m.unhashed=rows.filter(f=>!f.h||f.ch||f.ur).length;
+  }
+  if(!valid(m)||!number(sum(m.groups)))throw Error();
+  show(m);$('report').focus();window.scrollTo(0,0);
  }catch{
-  $('err').textContent=file.size>32*1024*1024?'Viewer limit is 32 MiB. Use the CLI reports for larger merges.':'Choose a detailed Sweepalome merge.json. Catalogs and summary files use other formats.';
+  if(current!==revision)return;
+  $('err').textContent=large?'Viewer limit is 32 MiB combined. Use the CLI for larger sets.':'Could not read these snapshots. Select one detailed merge.json or valid catalog.jsonl files with distinct machine labels.';
  }
- window.scrollTo(0,0);
 };
-show(demo);
+$('copy').onclick=async()=>{
+ const pre=document.querySelector('pre');
+ try{await navigator.clipboard.writeText(pre.textContent);$('copy').textContent='Commands copied'}
+ catch{const range=document.createRange();range.selectNodeContents(pre);const selection=getSelection();selection.removeAllRanges();selection.addRange(range);$('copy').textContent='Selected · use Copy'}
+};
+
 const hashes=[null,null],seq=[0,0];
 function verdict(){
  const [a,b]=hashes;

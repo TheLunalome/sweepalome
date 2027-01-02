@@ -8,9 +8,11 @@
 
 ## Try it in a minute
 
-Save [docs/index.html](docs/index.html) using GitHub’s **Download raw file** button. Open the file in a modern browser, then choose **Try two files**. Make a copy of a small file, rename it and select both versions. Compare the fingerprints, then try changing one byte. The browser reads up to 64 MiB per file locally. Use the scanner for folders and larger files.
+Save [docs/index.html](docs/index.html) using GitHub’s **Download raw file** button. Open the file in a modern browser, then choose **Try the three-drive demo**. Mark Vault as a backup. The estimate drops from 16 GiB to 8 GiB because you supplied the intent. No files change.
 
-Already have a detailed comparison? **Open report** reads a local `merge.json` up to 32 MiB. The sample is fictional. The viewer sends no data to a server. Close the tab when finished and keep paths and fingerprints out of public screenshots.
+For your own files, choose **Try two files**. Make a copy of a small file, rename it and select both versions. Compare the fingerprints, then try changing one byte. The browser reads up to 64 MiB per file locally. Use the scanner for folders and larger files.
+
+**Open catalogs** reads one detailed `merge.json` or several `catalog.jsonl` files selected together, up to 32 MiB combined. Use a different machine label for every drive and a single snapshot per label. See [the offline example](docs/offline.md). The sample is fictional. The viewer sends no data to a server. Close the tab when finished and keep paths and fingerprints out of public screenshots.
 
 ## Why
 

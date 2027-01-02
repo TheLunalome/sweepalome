@@ -378,12 +378,12 @@ export function planGroup(copies, rules) {
   const info = copies.map((c) => {
     const roles = c.files.map((f) => f.role);
     const role = roles.slice().sort((a, b) => roleRank(a) - roleRank(b))[0] || 'unknown';
-    const prefer = Math.min(...c.paths.map((p) => { const i = rules.prefer.findIndex((e) => e.rx.test(p)); return i < 0 ? Infinity : i; }));
+    const prefer = c.paths.reduce((best, p) => { const i = rules.prefer.findIndex((e) => e.rx.test(p)); return i < 0 ? best : Math.min(best, i); }, Infinity);
     return {
       ...c, role, prefer,
       protected: c.files.some((f) => f.protected),
       intentional: c.files.some((f) => f.keepCopy || f.role === 'backup'),
-      depth: Math.min(...c.paths.map((p) => p.split('/').length)),
+      depth: c.paths.reduce((best, p) => Math.min(best, p.split('/').length), Infinity),
     };
   });
   info.sort((a, b) => (a.prefer - b.prefer) || (roleRank(a.role) - roleRank(b.role)) || (Number(b.protected) - Number(a.protected))

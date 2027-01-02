@@ -1,0 +1,433 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<title>Sweepalome · Offline duplicate finder</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#171f33;--blue:#354de4;--paper:#faf8f1;--line:#d4d5cd;--mono:Consolas,'Courier New',monospace}
+body{margin:0;color:var(--ink);background:var(--paper);font:16px/1.5 'Segoe UI',Arial,sans-serif}
+button,input,a{font:inherit;color:inherit}
+button,a{cursor:pointer}button{background:none;border:none;padding:0}button:hover,a:hover{color:var(--blue)}
+button:focus-visible,a:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid #da571f;outline-offset:4px}
+main,header,footer{width:min(1152px,92%);margin:auto}
+header,footer,.brand,nav,.bar,.actions,.label{display:flex;align-items:center;justify-content:space-between;gap:16px}
+header{height:83px;border-bottom:1px solid var(--line)}
+.brand{font:bold 25px Arial;letter-spacing:-1.4px;gap:9px}
+.brand svg{width:36px}
+nav{font-size:14px;font-weight:650;gap:27px}
+.outline,.primary{border:1.5px solid var(--ink);border-radius:9px;padding:10px 17px;font-weight:650;display:inline-flex;align-items:center;justify-content:center;gap:10px;text-decoration:none}
+.primary{background:var(--blue);color:white;padding:14px 23px;box-shadow:0 4px 0 var(--ink);font-size:17px}
+.primary:hover{background:#2236ba;color:white;transform:translateY(-1px)}
+.primary span{font:22px/1 Arial}
+.intro{display:grid;grid-template-columns:43% 57%;align-items:center;padding:48px 0 42px}
+.kicker,.tag,.num,.hint,.state,.tiny{font:700 12px/1.4 var(--mono);letter-spacing:1.25px;text-transform:uppercase}
+.kicker{display:flex;align-items:center;gap:9px;color:var(--blue)}
+.kicker:before{content:'';display:inline-block;width:22px;border-top:3px solid}
+h1,h2,h3,p{margin:0}h1,h2,h3{font-family:Arial,sans-serif}h1{font-size:clamp(52px,5.7vw,80px);line-height:.99;letter-spacing:-.071em;margin:20px 0 22px}
+em{font-style:normal;color:var(--blue)}
+.intro p,.sub{max-width:445px;color:#50566a;font-size:18px;line-height:1.55}
+.actions{justify-content:flex-start;gap:25px;margin:28px 0 21px}
+.hint{letter-spacing:.2px;text-transform:none;color:#62687a;font-weight:400;font-size:13px}
+.link{font-weight:650;text-decoration:underline;text-underline-offset:5px}
+.scene{position:relative;isolation:isolate}
+.scene:before{content:'';position:absolute;inset:0;background:radial-gradient(#bbc0cd 1px,transparent 1.4px) 0 0/17px 17px;mask-image:radial-gradient(ellipse,#000 50%,transparent 74%);z-index:-1}
+.scene svg{width:100%;display:block;overflow:visible}
+.match{stroke-dasharray:6 7;animation:flow 2s linear infinite}
+@keyframes flow{to{stroke-dashoffset:-52}}
+.panel{background:white;border:1.5px solid var(--ink);border-radius:18px;box-shadow:0 5px 0 #18203910;overflow:hidden;margin-bottom:38px}
+.bar{padding:23px 27px;flex-wrap:wrap}
+h2{font-size:26px;letter-spacing:-1.15px;line-height:1.13}
+.tag{display:inline-block;border:1px solid #bfc6f9;background:#eef0ff;color:#3344be;border-radius:5px;font-size:11px;padding:4px 8px;letter-spacing:.7px}
+.label{justify-content:start;flex-wrap:wrap;gap:11px}
+.metrics{display:grid;grid-template-columns:repeat(4,1fr);border-block:1px solid var(--line);background:#f6f7fc}
+.metrics>div{padding:18px 26px;border-right:1px solid var(--line);font-size:14px;color:#555e72}
+.metrics>div:last-child{border:none}
+.metrics strong{display:block;font:700 30px Arial;color:var(--ink);letter-spacing:-1.1px}
+.metrics div:last-child strong{color:var(--blue)}
+#filter{padding:10px 12px;border:1px solid #c6cbd6;border-radius:8px;max-width:100%;font-size:14px}
+#groups details{border-bottom:1px solid var(--line)}
+summary{cursor:pointer;list-style:none;display:flex;align-items:center;gap:14px;padding:18px 26px}
+summary::-webkit-details-marker{display:none}
+summary:after{content:'+';font:24px var(--mono)}
+details[open] summary:after{content:'−'}
+summary:hover{background:#f7f8ff}
+.name{flex:1;min-width:0;overflow-wrap:anywhere;font-weight:650}
+.name small,.copy small{display:block;font-size:13px;font-weight:400;color:#62697d}
+.icon{display:grid;place-items:center;width:42px;height:45px;background:#e7ecff;color:#3949bb;border-radius:8px;font:700 12px var(--mono)}
+.copy{display:grid;grid-template-columns:1fr 2.4fr 1fr;align-items:start;gap:12px;padding:12px 17px;border-top:1px solid #e2e4ea;overflow-wrap:anywhere;font-size:14px}
+.copy b:before{content:'';display:inline-block;width:10px;height:10px;background:var(--dot);margin-right:9px;border:1px solid var(--ink);border-radius:3px}
+.copies{background:#fafbfc;border-radius:10px;margin:0 26px 19px;overflow:hidden}
+.state{justify-self:end;font-size:11px;background:#e8ebf1;padding:4px 9px;border-radius:5px;letter-spacing:.6px}
+.keep{background:#d7f6e6;color:#126647}.review{background:#ffedbd;color:#805000}.backup{background:#e3e8ff;color:#3544a6}
+.notice{font-size:14px;color:#525b70;padding:16px 26px}
+#more{display:block;margin:18px auto}
+[hidden]{display:none!important}
+#guide{padding:18px 0 38px}
+.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:30px;margin:24px 0}
+.num{color:var(--blue)}
+h3{font-size:20px;letter-spacing:-.6px;margin:6px 0}
+.steps p,footer{font-size:15px;color:#535b70}
+pre{background:var(--ink);color:white;padding:20px;border-radius:10px;overflow:auto;font:14px/1.8 var(--mono)}
+footer{border-top:1px solid var(--line);padding:23px 0 35px}
+#err{color:#a22a00;font-weight:650}
+body.loaded .intro{display:none}body.loaded .panel{margin-top:30px}
+@media(max-width:850px){.intro{grid-template-columns:1fr;text-align:center;padding:38px 0 15px}.kicker,.actions{justify-content:center}.intro p{margin:auto}.scene{max-width:550px;margin:0 auto;width:100%}.metrics{grid-template-columns:1fr 1fr}.metrics>div{border-bottom:1px solid var(--line)}.metrics>div:nth-child(even){border-right:none}.steps{grid-template-columns:1fr;gap:15px}h1{font-size:clamp(48px,9.5vw,73px)}}
+@media(max-width:600px){header{height:66px}.brand{font-size:20px;gap:5px}.brand svg{width:27px}nav a{display:none}nav .outline{font-size:13px;padding:8px 10px}.intro p{font-size:16px}.actions{gap:19px;margin:21px 0 16px}.primary{font-size:15px;padding:12px 16px}.link{font-size:14px}.bar,summary,.notice{padding:15px}.bar{gap:12px}#filter{width:100%}.metrics>div{padding:13px 15px;font-size:12px}.metrics strong{font-size:24px}.copies{margin:0 12px 15px}.copy{grid-template-columns:1fr auto;padding:12px;gap:5px}.copy div{grid-column:1/-1;grid-row:2}.icon{display:none}summary{gap:10px}h2{font-size:22px}.hint{font-size:11px}footer{flex-wrap:wrap}}
+@media(prefers-reduced-motion:reduce){.match{animation:none}}
+#compare{border-radius:18px;background:#171f33;color:white;padding:32px;margin:24px 0}
+#compare p{color:#cdd4e9;margin:9px 0 20px;font-size:15px;max-width:760px}
+#compare .kicker{color:#8ce2bf;margin-bottom:12px}
+.slots{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.slot{background:#242e47;border:1px dashed #8e9abc;border-radius:12px;min-width:0;text-align:left;padding:22px;color:white}
+.slot:hover,.slot.drag{border-color:#97f1cd;background:#2e3956;color:white}
+.slot b{display:block;margin:8px 0;font-size:18px;overflow-wrap:anywhere}
+.slot small{font:13px/1.55 var(--mono);overflow-wrap:anywhere;color:#dbe1f4}
+.slot .num{color:#ffca6c}
+#result{color:#91edc6;font-weight:600;overflow-wrap:anywhere}
+#compare .bar{padding:20px 0 0;flex-wrap:nowrap}
+#clear{color:white;font-size:14px;flex-shrink:0}
+@media(max-width:600px){.slots{grid-template-columns:1fr}#compare{padding:20px}.slot{padding:15px}}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.65}
+#deck{border:1.5px solid var(--ink);border-radius:18px;background:white;margin-bottom:36px;overflow:hidden}
+#tickets{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-top:1px dashed #9097ad}
+.ticket{padding:24px 28px;position:relative;border-right:1px dashed #9097ad}
+.ticket:last-child{border:none}
+.ticket b{display:flex;gap:10px;align-items:center;font-size:18px}
+.ticket b:before{content:'';display:block;background:var(--color);width:15px;height:15px;border-radius:4px;border:1.5px solid var(--ink)}
+.ticket code{display:block;margin:12px 0 6px;font:600 16px var(--mono);overflow-wrap:anywhere}
+#lesson{margin:24px auto 18px;border-radius:16px;background:#e7ebff;padding:24px;display:flex;align-items:center;justify-content:space-between;gap:16px}
+#lesson.done{background:#d5f6ea}
+#lesson p{font-size:15px;max-width:650px}
+#lesson button{flex-shrink:0}
+#phase,#deck .kicker{margin-bottom:7px}
+#scope:not(:empty){padding:12px 24px;background:#fff0c7;font-weight:600}
+#report:focus{outline:none}
+.copy small,.name small,.hint{color:#50596e}
+.copies button{font-size:14px;margin:6px}
+.copy div{min-width:0}
+#err:not(:empty){padding:14px;background:#fff1da}
+#deck .bar,#report .bar{gap:10px}
+#compare .link:hover{color:#fff}
+@media(max-width:850px){
+#lesson{align-items:start;flex-direction:column}
+.ticket{padding:15px}
+.actions{flex-wrap:wrap;gap:18px}
+}
+@media(max-width:600px){
+#tickets{grid-template-columns:1fr}
+.ticket{border:0;border-bottom:1px dashed #9097ad;display:grid;grid-template-columns:1fr 1.6fr;align-items:center}
+.ticket b{font-size:15px}
+.ticket code{font-size:14px;margin:0}
+.ticket small{grid-column:2}
+#lesson{margin:10px 0;padding:14px;gap:9px}
+#lesson p{font-size:14px;line-height:1.4;margin-top:5px}
+#role{font-size:15px;padding:10px 13px;margin-bottom:4px}
+#report .bar{padding:12px}
+#filter{width:100%;font-size:16px;padding:7px}
+#report .metrics>div{padding:6px 12px;font-size:12px}
+#report .metrics strong{font-size:21px}
+#report summary{padding:10px;gap:7px}
+#report .copies{margin:0 7px 10px}
+#report .copy{padding:9px;gap:3px;grid-template-columns:1fr auto}
+#report .copy div{grid-row:2;grid-column:1/-1}
+#report .copy small{font-size:12px}
+#report .state{grid-column:2;grid-row:1}
+#report .notice{padding:10px 14px}
+#report h2,#lesson h2{font-size:21px}
+.intro{padding-top:28px}
+#try{font-size:16px;padding:13px 16px}
+#deck .bar{padding:16px}
+}
+
+@media(max-width:600px){
+#lesson:not([hidden]) + #report{margin-top:0}
+#lesson:not([hidden]) + #report .metrics{display:none}
+#lesson:not([hidden]) + #report .bar{padding:9px 10px}
+#lesson:not([hidden]) + #report .label{display:none}
+#phase{font-size:11px;letter-spacing:.4px}
+#lesson:not([hidden]) + #report .copy{grid-template-columns:1fr 1.5fr auto;align-items:center;padding:11px 7px;gap:5px}
+#lesson:not([hidden]) + #report .copy div{grid-row:1;grid-column:2}
+#lesson:not([hidden]) + #report .copy small{display:none}
+#lesson:not([hidden]) + #report .state{grid-column:3;padding:4px;font-size:10px}
+#lesson:not([hidden]) + #report .copy b:before{margin-right:4px}
+#lesson:not([hidden]) + #report .copy{font-size:13px}
+#lesson{scroll-margin-top:8px}
+}
+</style>
+<header>
+<div class="brand"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M2 26 20 16 38 26 20 36Z" fill="#ffb448" stroke="#171f33" stroke-width="2.5"/><path d="M2 19 20 9 38 19 20 29Z" fill="#fff" stroke="#171f33" stroke-width="2.5"/><path d="M2 12 20 2 38 12 20 22Z" fill="#5369ff" stroke="#171f33" stroke-width="2.5"/></svg>Sweepalome</div>
+<nav><a href="#guide">How to scan</a><button class="outline" id="open">Open catalogs <span aria-hidden="true">↗</span></button><input id="file" type="file" accept=".json,.jsonl" multiple hidden></nav>
+</header>
+<main>
+<div id="err" role="alert"></div>
+<section class="intro">
+<div><div class="kicker">Offline duplicate finder</div>
+<h1>Find copies<br>on <em>unplugged<br>drives.</em></h1>
+<p>Scan one drive at a time. Compare saved snapshots later, even if you renamed the file.</p>
+<div class="actions"><button class="primary" id="try">Try the three-drive demo <span>↓</span></button><a href="#compare" class="link">Try two files</a></div>
+<div class="hint">Read-only &nbsp; / &nbsp; No uploads &nbsp; / &nbsp; Open source</div></div>
+<div class="scene" id="scene"></div></section>
+<section id="deck" aria-label="Sample catalogs">
+<div class="bar"><div><div class="kicker">Sample · 3 saved catalogs</div><h2>Where else is Coastline.mov?</h2></div><button class="outline" id="run">Compare snapshots →</button></div>
+<div id="tickets"></div>
+</section>
+<div id="lesson" hidden>
+<div><div class="kicker" id="phase"></div><h2 id="question"></h2><p id="explain" role="status"></p></div>
+<button class="primary" id="role"></button>
+</div>
+
+<section hidden tabindex="-1" class="panel" id="report" aria-label="Duplicate report">
+<div class="bar"><div class="label"><h2 id="title">Catalog comparison</h2><span class="tag" id="sample">Sample data</span></div>
+<input id="filter" spellcheck="false" autocomplete="off" placeholder="Search files or drives" aria-label="Search files or drives" type="search"></div>
+<div class="metrics" id="metrics" aria-live="polite"></div>
+<div id="warning" class="notice" hidden></div>
+<div id="scope" role="status"></div><div id="groups"></div><button class="link" id="more" hidden>Show more groups</button>
+<div class="notice">Snapshot age unknown. A match cannot confirm drive health. Review bytes are not guaranteed savings. Verify backups first. Sweepalome never deletes files.</div>
+</section>
+<section id="compare">
+<div class="kicker">No install needed</div>
+<h2>Different names. Same file?</h2>
+<p>Pick a file on the first drive. Once its fingerprint appears, you can safely eject that drive and pick the second file. Each file stays on your device. Up to 64 MiB each.</p>
+<div class="slots">
+<button class="slot" id="slot0"><span class="num">01 / First file</span><b>Choose or drop a file</b><small>Waiting for a file</small></button>
+<button class="slot" id="slot1"><span class="num">02 / Second file</span><b>Choose or drop a file</b><small>Waiting for a file</small></button>
+</div>
+<input type="file" hidden id="local0"><input type="file" hidden id="local1">
+<div class="bar"><div role="status" id="result">Compare size and SHA-256</div><button class="link" id="clear">Clear both</button></div>
+</section>
+<section id="guide"><h2>Compare entire drives with the CLI</h2>
+<div class="steps"><div><div class="num">01 / SCAN</div><h3>Save one catalog per drive</h3><p><a href="https://github.com/TheLunalome/sweepalome/releases" target="_blank" rel="noreferrer">Download Sweepalome</a> and run the first two commands separately. Replace each folder with your own. Save the catalogs outside the scanned folders.</p></div>
+<div><div class="num">02 / UNPLUG</div><h3>Compare the catalogs</h3><p>Safely disconnect the drives. Run the last command where both catalogs are saved. Mark intentional backups with the backup role when scanning.</p></div>
+<div><div class="num">03 / REVIEW</div><h3>Open saved snapshots</h3><p>Choose <button class="link" id="pick">Open catalogs</button> and select multiple catalog.jsonl files together, or one detailed merge.json. Limit 32 MiB combined. Give each drive a distinct machine name. Keep reports and catalogs private. They contain paths and fingerprints.</p></div></div>
+<button class="outline" id="copy">Copy commands</button><pre>sweepalome scan --root ./photos --machine Studio --role primary --hash-all --details --out ./studio
+sweepalome scan --root ./archive --machine Vault --role backup --hash-all --details --out ./vault
+sweepalome merge --out ./comparison studio/catalog.jsonl vault/catalog.jsonl</pre>
+</section></main>
+<footer><span>Local report viewer · No telemetry</span><a href="https://github.com/TheLunalome/sweepalome" rel="noreferrer" target="_blank">Source on GitHub ↗</a></footer>
+<script>
+const $=id=>document.getElementById(id);
+const colors=['#637aff','#ffb846','#5ad8b0'];
+const names=['Studio','Pocket','Vault'];
+function disk(i){
+  const c=colors[i],x=114+i*210,y=i===1?176:133;
+  return '<g id="drive'+i+'" transform="translate('+x+' '+y+')" stroke="#171f33" stroke-width="3" stroke-linejoin="round">'+
+  '<g fill="none" stroke-linecap="round"><path d="M-23 92 C-22 151 74 106 69 163" stroke-width="10"/><path d="M-23 92 C-22 151 74 106 69 163" stroke="#62697b" stroke-width="4"/></g>'+
+  '<g transform="translate(69 159) rotate(12)"><rect x="-8" width="16" height="27" fill="white"/><path d="M-4 18v4m8-4v4"/><rect x="-13" y="-5" width="26" height="20" rx="4" fill="'+c+'"/></g>'+
+  '<path d="M-92 50q0 6 8 11l60 34q8 5 16 0l94-55q8-5 7-11l-2-17-182 11Z" fill="#172039" opacity=".15" stroke="none" transform="translate(0 13)"/>'+
+  '<path d="M-92 20v25q0 6 8 11l60 34q8 5 16 0l94-55q7-4 7-10V0" fill="'+c+'"/>'+
+  '<path d="M-16 68v24l8-2 94-55q7-4 7-10V0Z" fill="#121b38" opacity=".32" stroke="none"/>'+
+  '<path d="M-88 14 6-41q8-5 16 0L88-4q10 6 0 12L-8 64q-8 5-16 0L-88 27q-10-6 0-13Z" fill="'+c+'"/>'+
+  '<path d="M-85 20 11-35q4-2 9 0L83 1" fill="none" stroke="white" stroke-opacity=".53"/>'+
+  '<g transform="matrix(.87 .5 -.87 .5 14 -26)"><rect width="67" height="99" rx="6" fill="#fffcf2" stroke-width="2.6"/><path d="M7 12h25m-25 6h14" stroke-width="4"/><text x="6" y="61" stroke="none" fill="#171f33" font-family="Arial" font-size="46" font-weight="900">0'+(i+1)+'</text><path d="M8 79h50m-50 6h50m-50 5h50" stroke-width="2"/></g>'+
+  '<path d="M-77 45l19 11" stroke-width="6" stroke-linecap="round"/><circle cx="-37" cy="67" r="3.5" fill="#fff" stroke-width="2"/>'+
+  '<path d="M28 51v11m7-15v11m7-15v11m7-15v11m7-15v11m7-15v11m7-15v11" stroke-width="2.6"/>'+
+  '<g stroke="none" fill="#171f33" text-anchor="middle"><text y="137" x="-44" font-family="Arial" font-weight="700" font-size="20">'+names[i]+'</text><text y="156" x="-44" font-family="monospace" font-size="13" letter-spacing="1">OFFLINE</text></g></g>';
+}
+$('scene').innerHTML='<svg role="img" aria-label="Three unplugged drives with matching catalogs" viewBox="0 0 650 380"><path class="match" d="M110 116V55Q110 38 127 38H523Q540 38 540 55V110M325 38V146" stroke="#354de4" stroke-width="3" fill="none"/><rect x="230" y="15" width="190" height="46" rx="23" fill="#171f33"/><text x="325" y="44" fill="white" font-size="17" font-weight="bold" text-anchor="middle" font-family="monospace">3 SNAPSHOTS</text>'+colors.map((_,i)=>disk(i)).join('')+'</svg>';
+/* SHARED MERGE */
+const movie=['Coastline.mov','final_v3.mov','August.mov'];
+const samples=names.map((mc,i)=>{
+ const row=(file,s,id,h,r)=>({mc,p:file,s,m:0,n:1,id,r,h:h.repeat(64)});
+ const list=[row(movie[i],8*2**30,'1','a',['primary','media','unknown'][i])];
+ if(i!==1)list.push(row(i?'DSC_0452.dng':'Sunset.dng',24*2**20,'2','b',i?'backup':'primary'));
+ return list.map(x=>JSON.stringify(x)).join('\n');
+});
+function parseCatalogs(texts){
+ const seen=new Set(),rows=[];
+ for(const text of texts){
+  let machine;
+  const ids=new Map(),paths=new Set();
+  for(const line of text.split(/\r?\n/)){
+   if(!line.trim())continue;
+   const f=JSON.parse(line);
+   if(!f||typeof f.p!=='string'||!f.p||typeof f.mc!=='string'||!f.mc.trim()||f.mc.includes('|')||
+      !number(f.s)||!Number.isFinite(f.m)||!number(f.n)||!f.n||typeof f.id!=='string'||!f.id||
+      !ROLES.includes(f.r)||typeof f.h!=='string'||(f.h&&!/^[0-9a-f]{64}$/.test(f.h))||
+      ['kc','pr','sb','ch','ur'].some(k=>![undefined,0,1].includes(f[k]))||paths.has(f.p))throw Error();
+   if(machine===undefined)machine=f.mc;
+   if(machine!==f.mc)throw Error();
+   const key=f.s+':'+f.h;
+   if(ids.has(f.id)&&ids.get(f.id)!==key)throw Error();
+   ids.set(f.id,key);paths.add(f.p);rows.push(f);
+  }
+  if(!machine||seen.has(machine))throw Error();
+  seen.add(machine);
+ }
+ return rows;
+}
+
+const statusText=new Map([
+ ['keep',['Keep','Suggested keeper']],['backup',['Backup','Marked as a backup or covered by a keep rule']],
+ ['review',['Review','On another drive. Check whether this is a backup.']],
+ ['protected',['Protected','Covered by a protection rule']],['shared-blocks',['Shared','Storage blocks may already be shared']],
+ ['linked-elsewhere',['Linked','Also linked outside this scan']],['toss',['Review','Identical to the suggested keeper']],
+ ['relink',['Review','Possible hardlink on the same device']]
+]);
+const number=n=>Number.isSafeInteger(n)&&n>=0;
+const valid=m=>m?.version===1&&m.tool==='sweepalome-merge'&&m.readOnly===true&&number(m.files)&&number(m.unhashed)&&
+ Array.isArray(m.machines)&&m.machines.every(x=>typeof x==='string')&&
+ Array.isArray(m.groups)&&m.groups.every(g=>number(g?.size)&&number(g.reclaimableBytes)&&Array.isArray(g.copies)&&g.copies.length>=2&&
+ g.reclaimableBytes===g.copies.filter(c=>['review','relink','toss'].includes(c?.status)).length*g.size&&
+ g.copies.every(c=>typeof c?.machine==='string'&&Array.isArray(c.paths)&&c.paths.length&&c.paths.every(p=>typeof p==='string')&&statusText.has(c.status)));
+function bytes(n){
+ const u=Math.min(5,Math.max(0,Math.floor(Math.log2(n||1)/10)));
+ return +(n/1024**u).toFixed(2)+' '+['B','KiB','MiB','GiB','TiB','PiB'][u];
+}
+function add(parent,tag,text='',css=''){
+ const el=document.createElement(tag);
+ el.textContent=text; el.className=css;parent.append(el);return el;
+}
+let revision=0;
+let data=null,limit=30,marked=false;
+function groupRow(g,expanded,q){
+ const d=add($('groups'),'details');d.open=expanded;
+ const summary=add(d,'summary');
+ const file=g.copies[0].paths[0].split(/[\\/]/).pop();
+ add(summary,'span',file.includes('.')?file.split('.').pop().toUpperCase().slice(0,4):'FILE','icon');
+ const name=add(summary,'div',file,'name');
+ add(name,'small',g.copies.length+' copies · '+bytes(g.size)+' each');
+ add(summary,'span',g.reclaimableBytes?bytes(g.reclaimableBytes)+' to review':'Kept','tiny');
+ const body=add(d,'div','','copies');
+ function page(parent,items,draw){
+  let start=0;
+  function next(){
+   const end=Math.min(start+20,items.length);
+   for(;start<end;start++)draw(items[start]);
+   if(start<items.length){
+    const more=add(parent,'button','Show more ('+(items.length-start)+' left)','link');
+    more.onclick=()=>{more.remove();next()};
+   }
+  }
+  next();
+ }
+ page(body,g.copies,c=>{
+   const row=add(body,'div','','copy');
+   const drive=add(row,'b',c.machine||'Unlabelled');
+   drive.style.setProperty('--dot',colors[data.machines.indexOf(c.machine)%3]||'#ddd');
+   const desc=add(row,'div');
+   const hit=q?c.paths.findIndex(p=>p.toLowerCase().includes(q)):-1;
+   const paths=hit>0?[c.paths[hit],...c.paths.slice(0,hit),...c.paths.slice(hit+1)]:c.paths;
+   page(desc,paths,p=>{add(desc,'bdi',p).style.display='block'});
+   const [label,why]=statusText.get(c.status);
+   add(desc,'small',why);add(row,'span',label,'state '+label.toLowerCase());
+ });
+}
+const sum=groups=>groups.reduce((n,g)=>n+g.reclaimableBytes,0);
+function render(){
+ const q=$('filter').value.toLowerCase().trim();
+ $('lesson').hidden=!!q||$('sample').textContent!=='Sample data';
+ const match=q?data.groups.filter(g=>g.copies.some(c=>c.machine.toLowerCase().includes(q)||c.paths.some(p=>p.toLowerCase().includes(q)))):data.groups;
+ $('scope').textContent=q?match.length+' matching groups · '+bytes(sum(match))+' to review in these results · '+bytes(sum(data.groups))+' overall':'';
+ $('groups').replaceChildren();
+ match.slice(0,limit).forEach((g,i)=>groupRow(g,i===0,q));
+ if(!match.length)add($('groups'),'p',q?'No matching paths or drive labels.':'No duplicate groups among the available fingerprints.','notice');
+ $('more').hidden=match.length<=limit;
+}
+function show(m,sample=false){
+ revision++;
+ data=m;limit=30;$('filter').value='';$('err').textContent='';
+ document.body.classList.toggle('loaded',!!m);
+ $('deck').hidden=!!m;$('report').hidden=!m;$('lesson').hidden=!sample;
+ $('open').textContent=m?'Close report ×':'Open catalogs ↗';
+ $('metrics').replaceChildren();$('groups').replaceChildren();$('warning').textContent=$('scope').textContent='';
+ if(!m){$('try').focus();window.scrollTo(0,0);return}
+ $('sample').textContent=sample?'Sample data':'Private · local';
+ const total=sum(m.groups);
+ for(const [value,label] of [[m.machines.length,'Drive labels'],[m.files,'Paths listed'],[m.groups.length,'Matching groups'],[bytes(total),'Overall to review']]){
+  const box=add($('metrics'),'div');add(box,'strong',value.toLocaleString());add(box,'span',label);
+ }
+ $('warning').hidden=!m.unhashed;
+ $('warning').textContent=m.unhashed+' paths lack usable hashes. Matches may be missing. Check scan errors and use --hash-all.';
+ render();
+}
+$('filter').oninput=()=>{limit=30;render()};
+$('more').onclick=()=>{limit+=30;render()};
+for(const [i,name] of names.entries()){
+ const card=add($('tickets'),'div','','ticket');
+ card.style.setProperty('--color',colors[i]);add(card,'b',name);
+ add(card,'code',movie[i]);add(card,'small','8 GiB · SHA-256 aaa…','hint');
+}
+function demo(backup){
+ marked=backup;
+ const rows=parseCatalogs(samples);
+ if(marked)for(const f of rows)if(f.mc==='Vault')f.r='backup';
+ show(mergeCatalogs(rows),true);
+ $('lesson').classList.toggle('done',marked);
+ $('phase').textContent=marked?'Sample 2/2 · Backup labeled':'Sample 1/2 · Same size + SHA-256';
+ $('question').textContent=marked?'16 GiB → '+bytes(sum(data.groups))+' to review':'One movie. 16 GiB to review.';
+ $('explain').textContent=marked?'You labeled Vault. Only Pocket needs review. No files changed or space was freed.':'A hash can’t identify a backup. What changes if you label Vault?';
+ $('role').textContent=marked?'Undo backup label':'Mark Vault as backup';
+ $('role').focus({preventScroll:true});$('lesson').scrollIntoView();
+}
+$('try').onclick=$('run').onclick=()=>demo(false);
+$('role').onclick=()=>demo(!marked);
+$('open').onclick=()=>data?show(null):$('file').click();
+$('pick').onclick=()=>$('file').click();
+$('file').onchange=async()=>{
+ const files=Array.from($('file').files);$('file').value='';if(!files.length)return;
+ show(null);
+ const current=revision;
+ const large=files.reduce((n,f)=>n+f.size,0)>32*2**20;
+ $('err').textContent='Reading locally…';
+ try{
+  if(large)throw Error();
+  const texts=await Promise.all(files.map(f=>f.text()));
+  if(current!==revision)return;
+  let m;
+  if(files.length===1&&/\.json$/i.test(files[0].name))m=JSON.parse(texts[0]);
+  else{
+   const rows=parseCatalogs(texts);
+   m=mergeCatalogs(rows);
+   m.unhashed=rows.filter(f=>!f.h||f.ch||f.ur).length;
+  }
+  if(!valid(m)||!number(sum(m.groups)))throw Error();
+  show(m);$('report').focus();window.scrollTo(0,0);
+ }catch{
+  if(current!==revision)return;
+  $('err').textContent=large?'Viewer limit is 32 MiB combined. Use the CLI for larger sets.':'Could not read these snapshots. Select one detailed merge.json or valid catalog.jsonl files with distinct machine labels.';
+ }
+};
+$('copy').onclick=async()=>{
+ const pre=document.querySelector('pre');
+ try{await navigator.clipboard.writeText(pre.textContent);$('copy').textContent='Commands copied'}
+ catch{const range=document.createRange();range.selectNodeContents(pre);const selection=getSelection();selection.removeAllRanges();selection.addRange(range);$('copy').textContent='Selected · use Copy'}
+};
+
+const hashes=[null,null],seq=[0,0];
+function verdict(){
+ const [a,b]=hashes;
+ $('result').textContent=a&&b?(a===b?'Match · Same size and SHA-256. Check which copies you need.':'Different content · The fingerprints do not match.') :
+ a||b?'One fingerprint saved in this tab. Choose the other file.':'Compare size and SHA-256';
+}
+async function compareFile(i,file){
+ const id=++seq[i],slot=$('slot'+i),title=slot.querySelector('b'),line=slot.querySelector('small');
+ hashes[i]=null;verdict();
+ title.textContent=file?file.name:'Choose or drop a file';
+ if(!file){line.textContent='Waiting for a file';return}
+ if(file.size>64*2**20){line.textContent='Over 64 MiB. Use the CLI for larger files.';return}
+ if(!window.crypto?.subtle){line.textContent='Open the downloaded viewer locally or use HTTPS.';return}
+ line.textContent='Reading file…';
+ try{
+  const digest=await crypto.subtle.digest('SHA-256',await file.arrayBuffer());
+  if(seq[i]!==id)return;
+  const hex=Array.from(new Uint8Array(digest),n=>n.toString(16).padStart(2,'0')).join('');
+  hashes[i]=file.size+':'+hex;
+  line.textContent=bytes(file.size)+' · SHA-256 '+hex;verdict();
+ }catch{if(seq[i]===id)line.textContent='Unable to read the file. Choose it again.'}
+}
+for(const i of [0,1]){
+ const slot=$('slot'+i),input=$('local'+i);
+ slot.onclick=()=>input.click();
+ input.onchange=()=>{if(input.files.length)compareFile(i,input.files[0]);input.value=''};
+ slot.ondragover=e=>{e.preventDefault();slot.classList.add('drag')};
+ slot.ondragleave=()=>slot.classList.remove('drag');
+ slot.ondrop=e=>{
+  e.preventDefault();slot.classList.remove('drag');
+  if(e.dataTransfer.files.length===1)compareFile(i,e.dataTransfer.files[0]);
+  else{compareFile(i,null);slot.querySelector('small').textContent='Choose one file at a time.'}
+ };
+}
+$('clear').onclick=()=>{compareFile(0,null);compareFile(1,null)};
+</script>
+</html>
