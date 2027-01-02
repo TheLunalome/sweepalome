@@ -93,7 +93,7 @@ test('purge needs age and its own confirmations', async (t) => {
   const checked = await purgeSafety(old);
   assert.equal(await confirmPurge(checked, answers('1', 'purge', 'y')), false);
   assert.equal(await confirmPurge(checked, answers('1', 'PURGE', 'y')), true);
-  assert.deepEqual(purgeBatches(checked), { batches: 1, files: 1, held: 0 });
+  assert.deepEqual(await purgeBatches(checked), { batches: 1, files: 1, held: 0 });
   assert.equal(listBatches(q).length, 0);
 });
 
@@ -105,6 +105,16 @@ test('purge keeps a quarantined copy whose keeper is gone', async (t) => {
   assert.equal(checked[0].safe.length, 0);
   assert.equal(checked[0].held.length, 1);
   assert.equal(await confirmPurge(checked, answers('0', 'PURGE', 'y')), false, 'nothing safe to purge');
+  assert.equal(listBatches(q).length, 1);
+});
+
+test('purge checks each keeper again right before deleting', async (t) => {
+  const { report, q, photos } = setup(t);
+  await applyPlan(planFromReport(report), { quarantine: q });
+  const checked = await purgeSafety(purgeCandidates(q, 0, Date.now() + 1000));
+  assert.equal(checked[0].safe.length, 1);
+  fs.rmSync(path.join(photos, 'beach.jpg'));
+  assert.deepEqual(await purgeBatches(checked), { batches: 1, files: 0, held: 1 });
   assert.equal(listBatches(q).length, 1);
 });
 

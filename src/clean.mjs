@@ -99,8 +99,19 @@ export function checkQuarantine(quarantine, roots) {
 async function moveFile(from, to, hash) {
   fs.mkdirSync(path.dirname(to), { recursive: true });
   // link() fails with EEXIST instead of replacing, so nothing at `to` is ever overwritten.
-  try { fs.linkSync(from, to); fs.unlinkSync(from); return; }
-  catch (e) { if (e.code === 'EEXIST') throw new Error(`Refusing to overwrite ${to}`); if (!['EXDEV', 'EPERM', 'ENOTSUP', 'EOPNOTSUPP'].includes(e.code)) throw e; }
+  let linked = false;
+  try { fs.linkSync(from, to); linked = true; fs.unlinkSync(from); return; }
+  catch (e) {
+    if (linked) {
+      // The second name exists but the original could not be removed (a file open on Windows, for example): take the new name back off.
+      const a = fs.lstatSync(from), b = fs.lstatSync(to);
+      if (a.dev === b.dev && a.ino === b.ino) fs.unlinkSync(to);
+      throw e;
+    }
+    if (e.code === 'EEXIST') throw new Error(`Refusing to overwrite ${to}`);
+    if (e.code === 'ENOENT') throw e;
+    // Any other link error (no hardlinks on FAT, FUSE, SMB): fall through to rename or copy.
+  }
   if (occupied(to)) throw new Error(`Refusing to overwrite ${to}`);
   try { fs.renameSync(from, to); return; } catch (e) { if (e.code !== 'EXDEV') throw e; }
   const st = fs.statSync(from);
@@ -140,7 +151,8 @@ export async function applyPlan(plan, { quarantine, log = () => {} }) {
       try {
         await moveFile(p, stored, it.hash);
         if (!(await keeperOk(it))) {
-          await moveFile(stored, p, it.hash);
+          try { await moveFile(stored, p, it.hash); }
+          catch (e) { skipped++; log(`WARNING: the keeper ${it.keeper} vanished after moving ${p}, and putting it back failed (${e.message}). It is safe at ${stored}. Run sweepalome restore to put it back.`); continue; }
           manifest.entries.pop(); save();
           skipped++; log(`skip: keeper vanished after moving ${p}, so it was put back`);
           continue;
@@ -153,6 +165,7 @@ export async function applyPlan(plan, { quarantine, log = () => {} }) {
     }
   }
   const moved = manifest.entries.filter((e) => !e.pending);
+  if (!manifest.entries.length) fs.rmSync(dir, { recursive: true, force: true });
   return { batch: id, dir, moved: moved.length, bytes: moved.reduce((s, e) => s + e.size, 0), skipped };
 }
 
@@ -207,14 +220,19 @@ export async function purgeSafety(batches) {
   return out;
 }
 
-export function purgeBatches(checked) {
+export async function purgeBatches(checked) {
   let files = 0, held = 0;
   for (const b of checked) {
-    for (const e of b.safe) { fs.rmSync(path.join(b.dir, e.stored), { force: true }); e.purged = new Date().toISOString(); files++; }
+    const gone = new Set();
+    for (const e of b.safe) {
+      // Checked again right before each delete: the keeper may have gone while you typed the confirmations.
+      const k = inQuarantine(e.keeper) ? null : await sameContent(e.keeper, e.size, e.hash);
+      if (!k) { b.held.push(e); continue; }
+      fs.rmSync(path.join(b.dir, e.stored), { force: true }); gone.add(e.stored); files++;
+    }
     held += b.held.length;
     if (!b.held.length) { fs.rmSync(b.dir, { recursive: true, force: true }); continue; }
     const m = readManifest(b.dir);
-    const gone = new Set(b.safe.map((e) => e.stored));
     m.entries = m.entries.filter((e) => !gone.has(e.stored));
     fs.writeFileSync(path.join(b.dir, MANIFEST), JSON.stringify(m, null, 2) + '\n', { mode: 0o600 });
   }
@@ -340,7 +358,7 @@ export async function purgeMain(argv, ask = lineAsk) {
   if (!checked.some((b) => b.safe.length)) { process.stderr.write('Nothing is safe to purge. Nothing was deleted.\n'); return 1; }
   if (ask === lineAsk) needTTY();
   if (!(await confirmPurge(checked, ask))) { process.stderr.write('Cancelled. Nothing was deleted.\n'); return 1; }
-  const r = purgeBatches(checked);
+  const r = await purgeBatches(checked);
   process.stderr.write(`Permanently deleted ${r.files} files from ${r.batches} batch(es).${r.held ? ` Kept ${r.held} whose keeper is gone.` : ''}\n`);
   return 0;
 }
