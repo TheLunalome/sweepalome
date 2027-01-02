@@ -73,7 +73,9 @@ const inside = (child, parent) => {
 
 // True when p sits in a Sweepalome quarantine folder.
 function inQuarantine(p) {
-  for (let d = path.dirname(path.resolve(p)); ; d = path.dirname(d)) {
+  let start = path.resolve(p);
+  try { start = fs.realpathSync(start); } catch {}
+  for (let d = path.dirname(start); ; d = path.dirname(d)) {
     if (occupied(path.join(d, QUARANTINE_MARKER))) return true;
     if (path.dirname(d) === d) return false;
   }
