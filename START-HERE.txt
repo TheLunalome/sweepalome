@@ -1,6 +1,6 @@
-Sweepalome 0.4.0-rc.1 | Private preview
+Sweepalome 1.0.0
 
-Extract the entire ZIP. Open Sweepalome.html locally in Chrome or Edge.
+Extract the entire archive. Open Sweepalome.html locally in Chrome or Edge.
 The browser version needs no installation. Try the three-drive demo first.
 
 1. Select Scan a folder, then Choose folder. Start with a small test folder.
@@ -20,8 +20,8 @@ Open up to 32 MiB of catalogs at once. Avoid overlapping folders. Browser
 scans count paths separately, including hardlinks. Some files may be omitted
 by the browser. A snapshot cannot show whether a drive still works.
 
-For larger drives use the optional command-line scanner. On Windows this
-preview has no publisher signature. If Windows warns or blocks it, leave
+For larger drives use the optional command-line scanner. On Windows the
+executable has no publisher signature. If Windows warns or blocks it, leave
 protections enabled and use the HTML viewer or build from reviewed source.
 For a trusted copy, open PowerShell in the extracted directory and run
 .\sweepalome.exe --help

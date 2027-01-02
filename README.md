@@ -2,34 +2,35 @@
 
 **Find duplicates across drives you never plug in together.** Scan one drive, unplug it, and scan the next. Compare the saved catalogs offline. Sweepalome never deletes, moves or links your files.
 
-[Download the scanner](../../releases) · [Get the offline viewer](../../raw/HEAD/docs/index.html) · [Watch the terminal demo](docs/demo.gif)
+[Try the three-drive demo](https://thelunalome.github.io/sweepalome/) · [Download v1.0.0](https://github.com/TheLunalome/sweepalome/releases/tag/v1.0.0) · [Get the offline viewer](https://github.com/TheLunalome/sweepalome/releases/download/v1.0.0/Sweepalome.html)
 
 ![Sweepalome sample report showing three unplugged drives and renamed copies of a movie](docs/preview.png)
 
 ## Try it in a minute
 
-Save [docs/index.html](docs/index.html) using GitHub’s **Download raw file** button. Open the file in a modern browser, then choose **Try the three-drive demo**. Mark Vault as a backup. The estimate drops from 16 GiB to 8 GiB because you supplied the intent. No files change.
+Open [Sweepalome](https://thelunalome.github.io/sweepalome/) or the downloaded HTML file and choose **Try the three-drive demo**. Mark Vault as a backup. The estimate drops from 16 GiB to 8 GiB because you supplied the intent. No files change.
 
 For small folders, choose **Scan a folder**. Give each drive a unique label. Save each snapshot outside the scanned folder before closing. **Add saved catalogs** brings it back later. Check **Backup drive** only for a dedicated backup. Browser scans count paths separately and cannot identify hardlinks. Limits are 2,000 files and 512 MiB per scan, 64 MiB per file.
 
 For a quick comparison, choose **Try two files**. Make a copy of a small file, rename it and select both versions. Compare the fingerprints, then try changing one byte. The browser reads up to 64 MiB per file locally. Use the CLI for larger collections and hardlink detection.
 
-**Open catalogs** reads one detailed `merge.json` or several `catalog.jsonl` files selected together, up to 32 MiB combined. Use a different machine label for every drive and a single snapshot per label. See [the offline example](docs/offline.md). The sample is fictional. The viewer sends no data to a server. Close the tab when finished and keep paths and fingerprints out of public screenshots.
+**Open catalogs** reads one detailed `merge.json` or several `catalog.jsonl` files selected together, up to 32 MiB combined. Use a different machine label for every drive and a single snapshot per label. See [the offline example](docs/offline.md). The sample is fictional. File contents, names and fingerprints stay in your browser. Close the tab when finished and keep paths and fingerprints out of public screenshots.
 
 ## Why
 
 Duplicate finders like czkawka, dupeGuru and fclones are great when every disk is plugged in at once. A homelab isn't like that. Files are spread over a NAS, a Proxmox host, two laptops and a box of USB drives, and some of them are offline most of the time. Sweepalome gives each place a small catalog, and you compare the catalogs whenever you like.
 
-## What works in 0.4.0-rc.1
+## What works in 1.0.0
 
 | Feature | Status |
 |---|---|
-| Read-only scan of any folders, drives or mounted shares on Windows, macOS and Linux | Ships |
+| Local browser folder scans, snapshot downloads and backup labels | Ships |
+| Read-only CLI scan of any folders, drives or mounted shares on Windows, macOS and Linux | Ships |
 | Per-machine or per-drive catalogs with full SHA-256 hashes | Ships |
 | Compare catalogs offline, across machines and unplugged drives | Ships |
 | Number-only reports by default, private detailed reports only when you ask | Ships |
 | Roles (primary, media, backup, downloads, scratch) and keep rules | Ships |
-| Hardlink aware, skips snapshot and trash folders, optional reflink check on Linux | Ships |
+| CLI hardlink detection, skips snapshot and trash folders, optional reflink check on Linux | Ships |
 | Import hashdeep checksum files you already keep, so old drives join the comparison without a rescan | Ships (v0.3) |
 | One download each for Windows, Apple Silicon Macs and Linux (x64 and arm64), no install needed | Ships |
 
@@ -49,7 +50,7 @@ Nothing on this list ships until it's in a release. Cleanup will always stay som
 
 ## Install
 
-Download the file for your system from [Releases](../../releases), unpack it and run `sweepalome`. Intel Macs can run from source for now. The builds aren't code-signed yet, so Windows SmartScreen and macOS Gatekeeper may warn the first time.
+Download the file for your system from [Releases](https://github.com/TheLunalome/sweepalome/releases), unpack it and run `sweepalome`. Intel Macs can run from source for now. The builds aren't code-signed yet, so Windows SmartScreen and macOS Gatekeeper may warn the first time.
 
 Or run from source with Node.js 22 or newer. No packages to install:
 

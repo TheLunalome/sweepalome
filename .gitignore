@@ -34,3 +34,10 @@
 !.github/ISSUE_TEMPLATE/bug.yml
 !.github/ISSUE_TEMPLATE/idea.yml
 !.github/ISSUE_TEMPLATE/config.yml
+!docs/.nojekyll
+!docs/offline.md
+!scripts/build-viewer.mjs
+!scripts/viewer.html
+!scripts/check-viewer.cjs
+!scripts/example.mjs
+!START-HERE.txt
