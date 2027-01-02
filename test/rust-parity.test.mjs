@@ -31,12 +31,15 @@ function tree(t) {
   w('lab/q/files/1', big);
   w('lab/keep/originals/raw.dng', 'raw');
   w('lab/empty.bin', '');
+  w('lab/notes/old.bak', 'backup junk');
+  w('lab/private/secret.txt', 'skipped folder');
   w('lab/ünïcode name.txt', 'unicode');
   if (process.platform !== 'win32') w('lab/back\\slash.txt', 'a backslash is a legal filename character on POSIX');
   try { fs.linkSync(path.join(base, 'lab/notes/a.txt'), path.join(base, 'lab/notes/a-link.txt')); } catch {}
   try { fs.symlinkSync(path.join(base, 'lab/notes/a.txt'), path.join(base, 'lab/notes/link.txt')); } catch {}
   fs.writeFileSync(path.join(base, 'rules.json'), JSON.stringify({
     protect: ['**/originals/**'], keepCopies: ['**/backups/**'], roles: [{ pattern: '**/downloads/**', role: 'downloads' }], minSize: 2,
+    junk: ['**/*.bak'], skip: ['**/private'],
   }));
   return base;
 }
@@ -49,7 +52,7 @@ test('Rust scan writes the same catalog as the Node scan', { skip: !rs && 'set S
   const node = spawnSync(process.execPath, [cli, 'scan', '--root', lab, '--role', 'primary', '--machine', 'pc', '--details', '--hash-all',
     '--chunk', '65536', '--rules', path.join(base, 'rules.json'), '--out', path.join(base, 'node')], { encoding: 'utf8' });
   assert.equal(node.status, 0, node.stderr);
-  const r = spawnSync(rs, ['--root', `${lab}:primary`, '--machine', 'pc', '--chunk', '65536', '--rules', path.join(base, 'rules.json'), '--out', path.join(base, 'rust')], { encoding: 'utf8' });
+  const r = spawnSync(rs, ['--root', `${path.join(base, 'x', '..', 'lab')}${path.sep}:primary`, '--machine', 'pc', '--chunk', '65536', '--rules', path.join(base, 'rules.json'), '--out', path.join(base, 'rust')], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr);
   const a = rows(path.join(base, 'node', 'catalog.jsonl'));
   const b = rows(path.join(base, 'rust', 'catalog.jsonl'));
@@ -66,4 +69,12 @@ test('Rust scan refuses an output folder inside a root', { skip: !rs && 'set SWE
   const r = spawnSync(rs, ['--root', path.join(base, 'lab'), '--out', path.join(base, 'lab', 'out')], { encoding: 'utf8' });
   assert.equal(r.status, 1);
   assert.match(r.stderr, /inside a scanned folder/);
+});
+
+test('Rust scan refuses an output folder that reaches into a root through ..', { skip: !rs && 'set SWEEPALOME_RS' }, (t) => {
+  const base = tree(t);
+  const r = spawnSync(rs, ['--root', path.join(base, 'lab'), '--out', path.join(base, 'nope', '..', 'lab', 'out')], { encoding: 'utf8' });
+  assert.equal(r.status, 1, r.stderr);
+  assert.ok(!fs.existsSync(path.join(base, 'lab', 'out')));
+  assert.ok(!fs.existsSync(path.join(base, 'nope')));
 });

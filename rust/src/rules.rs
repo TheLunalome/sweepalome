@@ -73,8 +73,10 @@ pub fn glob_to_regex(glob: &str) -> Regex {
             match g[i..].iter().position(|&x| x == ']') {
                 Some(off) if off > 0 => {
                     let inner: String = g[i + 1..i + off].iter().collect();
+                    // Rust classes treat &&, -- and ~~ as set operations; JS reads them as plain characters.
+                    let inner = inner.replace('\\', "\\\\").replace("&&", "&\\&").replace("~~", "~\\~").replace("[", "\\[");
                     src.push('[');
-                    src.push_str(&inner.replace('\\', "\\\\"));
+                    src.push_str(&inner);
                     src.push(']');
                     i += off;
                 }
@@ -87,7 +89,9 @@ pub fn glob_to_regex(glob: &str) -> Regex {
         i += 1;
     }
     src.push('$');
-    RegexBuilder::new(&src).case_insensitive(true).build().expect("glob compiles")
+    // A class JS accepts but Rust can't compile (like [] or [^]) falls back to matching the text literally.
+    RegexBuilder::new(&src).case_insensitive(true).build()
+        .unwrap_or_else(|_| RegexBuilder::new(&format!("^{}$", regex::escape(&glob.replace('\\', "/")))).case_insensitive(true).build().unwrap())
 }
 
 pub struct Entry { pub rx: Regex, pub value: String }
@@ -123,8 +127,9 @@ fn entries(v: &Value, key: &str, field: &str, default_value: &str) -> Result<Vec
     match v.get(key) {
         None | Some(Value::Null) => Ok(vec![]),
         Some(Value::Array(a)) => a.iter().map(|x| {
-            let pattern = x.get("pattern").and_then(|p| p.as_str()).ok_or(format!("{key} entries need a pattern"))?;
+            let pattern = x.as_str().or_else(|| x.get("pattern").and_then(|p| p.as_str())).ok_or(format!("{key} entries need a pattern"))?;
             let value = x.get(field).and_then(|p| p.as_str()).unwrap_or(default_value).to_string();
+            if key == "roles" && x.get(field).and_then(|p| p.as_str()).is_none() { return Err("Unknown role \"undefined\"".to_string()); }
             Ok(Entry { rx: glob_to_regex(pattern), value })
         }).collect(),
         _ => Err(format!("{key} must be a list")),

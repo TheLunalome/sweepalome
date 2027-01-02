@@ -37,6 +37,9 @@ struct Args {
     /// Head and tail size for the partial hash
     #[arg(long, default_value_t = 65536)]
     chunk: u64,
+    /// Ignore smaller files when hashing (default 1)
+    #[arg(long)]
+    min_size: Option<u64>,
     /// Follow into other filesystems
     #[arg(long)]
     cross_fs: bool,
@@ -114,6 +117,21 @@ fn identity(_md: &fs::Metadata, p: &Path, path: &str) -> (String, u64, u64) {
     (format!("path:{path}"), 1, 0)
 }
 
+// Absolute and with . and .. folded away, like Node's path.resolve, so checks can't be dodged with ../
+fn resolve(p: &Path) -> std::io::Result<PathBuf> {
+    use std::path::Component;
+    let abs = std::path::absolute(p)?;
+    let mut out = PathBuf::new();
+    for c in abs.components() {
+        match c {
+            Component::ParentDir => { out.pop(); }
+            Component::CurDir => {}
+            other => out.push(other.as_os_str()),
+        }
+    }
+    Ok(out)
+}
+
 fn mtime_ms(md: &fs::Metadata) -> i64 {
     match md.modified().ok().and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()) {
         Some(d) => d.as_millis() as i64,
@@ -135,6 +153,11 @@ fn open_read(p: &Path) -> std::io::Result<File> {
             Err(e) => return Err(e),
         }
         return OpenOptions::new().read(true).custom_flags(0o400000).open(p);
+    }
+    #[cfg(any(target_os = "macos", target_os = "ios", target_os = "freebsd", target_os = "netbsd", target_os = "openbsd", target_os = "dragonfly"))]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        return OpenOptions::new().read(true).custom_flags(0x0100).open(p);
     }
     #[allow(unreachable_code)]
     File::open(p)
@@ -193,15 +216,20 @@ fn walk(roots: &[(PathBuf, String)], rules: &Rules, cross_fs: bool, errors: &mut
         if !rmd.is_dir() { errors.push((norm(root), "NOTDIR".into())); continue; }
         if rules.is_skipped(&norm(root), true) { t.skipped_dirs += 1; continue; }
         let root_dev = is_dev_of(&rmd, root);
+        let marked = |d: &Path| fs::symlink_metadata(d.join(QUARANTINE_MARKER)).is_ok();
         let it = WalkDir::new(root).follow_links(false).into_iter().filter_entry(|e| {
+            // Node cannot open names that aren't valid text, so it leaves them out; do the same.
+            if e.depth() > 0 && e.file_name().to_str().is_none() { return false; }
             if !e.file_type().is_dir() { return true; }
-            // A Sweepalome quarantine folder holds files that are already on their way out.
-            if fs::symlink_metadata(e.path().join(QUARANTINE_MARKER)).is_ok() { return false; }
-            if e.depth() == 0 { return true; }
-            let p = norm(e.path());
-            if rules.is_skipped(&p, true) { return false; }
-            if !cross_fs { if let Ok(m) = e.metadata() { if is_dev_of(&m, e.path()) != root_dev { return false; } } }
-            !rules.junk_dir(&p)
+            if e.depth() > 0 {
+                let p = norm(e.path());
+                if rules.is_skipped(&p, true) { return false; }
+                if !cross_fs { if let Ok(m) = e.metadata() { if is_dev_of(&m, e.path()) != root_dev { return false; } } }
+                if rules.junk_dir(&p) { return false; }
+            }
+            // A Sweepalome quarantine folder holds files that are already on their way out. Checked last,
+            // so skipped folders and other filesystems are never looked into.
+            !marked(e.path())
         });
         for ent in it {
             let ent = match ent { Ok(e) => e, Err(e) => { errors.push((e.path().map(norm).unwrap_or_default(), "ERR".into())); continue; } };
@@ -232,7 +260,7 @@ fn walk(roots: &[(PathBuf, String)], rules: &Rules, cross_fs: bool, errors: &mut
 fn inside(child: &Path, parent: &Path) -> bool { child.starts_with(parent) }
 
 fn prepare_out(out: &Path, roots: &[(PathBuf, String)]) -> Result<(), String> {
-    let abs = std::path::absolute(out).map_err(|e| e.to_string())?;
+    let abs = resolve(out).map_err(|e| e.to_string())?;
     let mut probe = abs.clone();
     while !probe.exists() { if !probe.pop() { break; } }
     let real_parent = fs::canonicalize(&probe).unwrap_or(probe.clone());
@@ -269,6 +297,7 @@ fn run() -> Result<(), String> {
         let user: serde_json::Value = serde_json::from_str(&text).map_err(|e| format!("{}: {e}", file.display()))?;
         if let (Some(base), Some(over)) = (raw.as_object_mut(), user.as_object()) { for (k, v) in over { base.insert(k.clone(), v.clone()); } }
     }
+    if let Some(n) = a.min_size { if n < 1 { return Err("Invalid minSize (expected 1 or more)".into()); } raw["minSize"] = serde_json::json!(n); }
     let rules = rules::compile(&raw)?;
     if a.chunk < 1 || a.chunk > 16_777_216 { return Err("Invalid chunk (expected 1 to 16777216)".into()); }
     let mut roots = Vec::new();
@@ -277,8 +306,11 @@ fn run() -> Result<(), String> {
             Some((p, r)) if ROLES.contains(&r) => (p.to_string(), r.to_string()),
             _ => (spec.clone(), "unknown".to_string()),
         };
-        roots.push((std::path::absolute(&p).map_err(|e| e.to_string())?, role));
+        roots.push((resolve(Path::new(&p)).map_err(|e| e.to_string())?, role));
     }
+    // Same as Node: overlapping roots would list files twice.
+    let reals: Vec<PathBuf> = roots.iter().map(|(r, _)| fs::canonicalize(r).unwrap_or(r.clone())).collect();
+    for i in 0..reals.len() { for j in 0..i { if inside(&reals[i], &reals[j]) || inside(&reals[j], &reals[i]) { return Err("Overlapping roots".into()); } } }
     prepare_out(&a.out, &roots)?;
     let started = std::time::Instant::now();
     let mut errors = Vec::new();
@@ -314,7 +346,7 @@ fn run() -> Result<(), String> {
         if let Some((p, h, c, u)) = by_id.get(&f.id) { f.partial = p.clone(); f.hash = h.clone(); f.changed = *c; f.unreadable = *u; }
     }
 
-    let out = std::path::absolute(&a.out).map_err(|e| e.to_string())?;
+    let out = resolve(&a.out).map_err(|e| e.to_string())?;
     let mut cat = Vec::with_capacity(files.len() * 200);
     for f in &files {
         let row = Row { p: &f.path, s: f.size, m: f.mtime_ms, id: &f.id, n: f.nlink, r: &f.role, mc: &a.machine, h: &f.hash, ph: &f.partial, j: &f.junk,
