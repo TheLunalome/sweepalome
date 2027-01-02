@@ -12,7 +12,7 @@
 
 ## Quick start
 
-1. **Download** the file for your system from [the latest release](https://github.com/TheLunalome/sweepalome/releases/latest) and unpack it. There's nothing to install.
+1. **Download** the file for your system from [the latest release](https://github.com/TheLunalome/sweepalome/releases/latest) and unpack it. There's nothing to install. Run the commands below from the unpacked folder as `./sweepalome` (`.\sweepalome.exe` on Windows), or put it on your PATH.
 2. **Scan each drive** with its own name, while it's plugged in:
 
 ```sh
@@ -95,7 +95,11 @@ Nothing on this list ships until it's in a release. Cleanup will always stay som
 
 ## Docker (Unraid, TrueNAS, Synology, Proxmox)
 
-From the next release, an image for amd64 and arm64 is published at `ghcr.io/thelunalome/sweepalome`. Mount your data read-only and give it a new output folder:
+From the next release, an image for amd64 and arm64 is published at `ghcr.io/thelunalome/sweepalome`. Make an `out` folder first, then mount your data read-only:
+
+```sh
+mkdir -p out
+```
 
 ```sh
 docker run --rm --user "$(id -u):$(id -g)" -v /mnt/user:/data:ro -v "$PWD/out:/out" ghcr.io/thelunalome/sweepalome scan --root /data --machine unraid --hash-all --details --out /out/scan
