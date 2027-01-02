@@ -432,6 +432,32 @@ export function duplicateGroups(files, rules) {
   return groups;
 }
 
+// Files whose content exists on only one machine or drive: if that drive dies, the file is gone.
+// Matched on size plus full hash, so renamed copies elsewhere count as a second copy.
+export function singleCopies(files, rules, limit = 200) {
+  const byHash = new Map();
+  for (const f of files) {
+    if (!f.hash || f.changed || f.unreadable || f.junk || f.size < (rules.minSize || 1)) continue;
+    const k = f.size + ':' + f.hash;
+    if (!byHash.has(k)) byHash.set(k, []);
+    byHash.get(k).push(f);
+  }
+  const per = new Map();
+  const list = [];
+  let count = 0, bytes = 0;
+  for (const fs_ of byHash.values()) {
+    const machines = new Set(fs_.map((f) => f.machine));
+    if (machines.size !== 1) continue;
+    const f = fs_[0];
+    count++; bytes += f.size;
+    const m = per.get(f.machine) || { machine: f.machine, files: 0, bytes: 0 };
+    m.files++; m.bytes += f.size; per.set(f.machine, m);
+    list.push({ machine: f.machine, path: f.path, size: f.size, copiesOnThatDrive: copiesOf(fs_).length });
+  }
+  list.sort((a, b) => b.size - a.size);
+  return { files: count, bytes, byMachine: [...per.values()].sort((a, b) => b.bytes - a.bytes), biggest: list.slice(0, limit) };
+}
+
 export function hardlinkSets(files) {
   return copiesOf(files).filter((c) => c.paths.length > 1 || c.nlink > c.paths.length)
     .map((c) => ({ id: c.id, size: c.size, nlink: c.nlink, seen: c.paths.length, outside: Math.max(0, c.nlink - c.paths.length), paths: c.paths.slice(0, 20) }))
@@ -518,11 +544,13 @@ export function mergeCatalogs(rows, rawRules = {}) {
   const unhashed = files.filter((f) => !f.hash && f.size >= rules.minSize).length;
   const groups = duplicateGroups(files, rules);
   const crossMachine = groups.filter((g) => new Set(g.copies.map((c) => c.machine)).size > 1);
+  const single = singleCopies(files, rules);
   return {
     tool: 'sweepalome-merge', version: VERSION, readOnly: true,
     machines: [...new Set(files.map((f) => f.machine))],
     files: files.length, unhashed,
     duplicates: { groups: groups.length, crossMachine: crossMachine.length, reclaimableBytes: groups.reduce((s, g) => s + g.reclaimableBytes, 0) },
+    singleCopies: single,
     groups,
   };
 }

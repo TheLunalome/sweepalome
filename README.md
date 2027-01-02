@@ -174,7 +174,7 @@ sweepalome scan --root E:\ --role backup --machine usb-blue --details --hash-all
 sweepalome merge --out ./comparison nas/catalog.jsonl usb-blue/catalog.jsonl
 ```
 
-The merge writes private `merge.md` and `merge.json`. Use one recent catalog per machine or drive. Two names for one physical disk inflate the totals. Ordinary scans skip hashing files with a unique size, so those can't match across catalogs without `--hash-all`.
+The merge writes private `merge.md` and `merge.json`. It also lists **files with only one copy**: content that exists on a single machine or drive, with the biggest first. Those are the files you lose if that drive dies. Use one recent catalog per machine or drive. Two names for one physical disk inflate the totals. Ordinary scans skip hashing files with a unique size, so those can't match across catalogs without `--hash-all`.
 
 ### Compare totals without saving paths
 

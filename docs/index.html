@@ -446,6 +446,32 @@ function duplicateGroups(files, rules) {
   return groups;
 }
 
+// Files whose content exists on only one machine or drive: if that drive dies, the file is gone.
+// Matched on size plus full hash, so renamed copies elsewhere count as a second copy.
+function singleCopies(files, rules, limit = 200) {
+  const byHash = new Map();
+  for (const f of files) {
+    if (!f.hash || f.changed || f.unreadable || f.junk || f.size < (rules.minSize || 1)) continue;
+    const k = f.size + ':' + f.hash;
+    if (!byHash.has(k)) byHash.set(k, []);
+    byHash.get(k).push(f);
+  }
+  const per = new Map();
+  const list = [];
+  let count = 0, bytes = 0;
+  for (const fs_ of byHash.values()) {
+    const machines = new Set(fs_.map((f) => f.machine));
+    if (machines.size !== 1) continue;
+    const f = fs_[0];
+    count++; bytes += f.size;
+    const m = per.get(f.machine) || { machine: f.machine, files: 0, bytes: 0 };
+    m.files++; m.bytes += f.size; per.set(f.machine, m);
+    list.push({ machine: f.machine, path: f.path, size: f.size, copiesOnThatDrive: copiesOf(fs_).length });
+  }
+  list.sort((a, b) => b.size - a.size);
+  return { files: count, bytes, byMachine: [...per.values()].sort((a, b) => b.bytes - a.bytes), biggest: list.slice(0, limit) };
+}
+
 function mergeCatalogs(rows, rawRules = {}) {
   const rules = compileRules(rawRules);
   const files = rows.map((r) => ({
@@ -455,11 +481,13 @@ function mergeCatalogs(rows, rawRules = {}) {
   const unhashed = files.filter((f) => !f.hash && f.size >= rules.minSize).length;
   const groups = duplicateGroups(files, rules);
   const crossMachine = groups.filter((g) => new Set(g.copies.map((c) => c.machine)).size > 1);
+  const single = singleCopies(files, rules);
   return {
     tool: 'sweepalome-merge', version: VERSION, readOnly: true,
     machines: [...new Set(files.map((f) => f.machine))],
     files: files.length, unhashed,
     duplicates: { groups: groups.length, crossMachine: crossMachine.length, reclaimableBytes: groups.reduce((s, g) => s + g.reclaimableBytes, 0) },
+    singleCopies: single,
     groups,
   };
 }
@@ -573,7 +601,8 @@ function show(m,sample=false){
  if(!m){$('try').focus();window.scrollTo(0,0);return}
  $('sample').textContent=sample?'Sample data':'Private · local';
  const total=sum(m.groups);
- for(const [value,label] of [[m.machines.length,'Drive labels'],[m.files,'Paths listed'],[m.groups.length,'Matching groups'],[bytes(total),'Overall to review']]){
+ for(const [value,label] of [[m.machines.length,'Drive labels'],[m.files,'Paths listed'],[m.groups.length,'Matching groups'],[bytes(total),'Overall to review'],
+  ...(m.machines.length>1&&number(m.singleCopies?.files)?[[m.singleCopies.files,'Files with only one copy']]:[])]){
   const box=add($('metrics'),'div');add(box,'strong',value.toLocaleString());add(box,'span',label);
  }
  $('warning').hidden=!m.unhashed;
