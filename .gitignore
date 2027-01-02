@@ -48,3 +48,12 @@
 !scripts/check-viewer.cjs
 !scripts/example.mjs
 !START-HERE.txt
+!test/rust-parity.test.mjs
+!.github/workflows/rust.yml
+!rust/
+!rust/Cargo.toml
+!rust/Cargo.lock
+!rust/README.md
+!rust/src/
+!rust/src/main.rs
+!rust/src/rules.rs
