@@ -97,3 +97,12 @@ test('Rust rescan with --previous reuses unchanged hashes and rehashes changed f
   assert.ok(sum.reusedHashes > 5, `reused ${sum.reusedHashes}`);
   assert.notEqual(a[edited.split(path.sep).join('/')]?.h ?? a[edited]?.h, rows(path.join(base, 'one', 'catalog.jsonl'))[edited]?.h);
 });
+
+test('Rust rescan never reuses hashes from another machine label', { skip: !rs && 'set SWEEPALOME_RS' }, (t) => {
+  const base = tree(t);
+  const lab = path.join(base, 'lab');
+  assert.equal(spawnSync(rs, ['--root', lab, '--machine', 'driveA', '--out', path.join(base, 'a')]).status, 0);
+  const r = spawnSync(rs, ['--root', lab, '--machine', 'driveB', '--out', path.join(base, 'b'), '--previous', path.join(base, 'a', 'catalog.jsonl')], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(JSON.parse(fs.readFileSync(path.join(base, 'b', 'summary.json'), 'utf8')).reusedHashes, 0);
+});

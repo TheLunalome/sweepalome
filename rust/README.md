@@ -17,7 +17,8 @@ version it only reads files, skips snapshots, recycle bins and quarantine folder
 output folder inside a scanned folder.
 
 Rescans are fast: pass the last catalog with `--previous ./nas-scan/catalog.jsonl` and every file
-whose path, size, modified time and identity are unchanged keeps its hash without being read again.
+whose path, size, modified time and identity are unchanged keeps its hash without being read again. Use the same `--machine` label as the last scan; rows
+from another label are never reused, because rotated backup drives can look identical.
 Like fclones' cache, this trusts the modified time; a file rewritten with the same size and a
 forced-back timestamp would keep its old hash, so run a plain scan now and then.
 

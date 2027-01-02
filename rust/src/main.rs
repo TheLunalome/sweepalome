@@ -315,6 +315,23 @@ fn run() -> Result<(), String> {
     // Same as Node: overlapping roots would list files twice.
     let reals: Vec<PathBuf> = roots.iter().map(|(r, _)| fs::canonicalize(r).unwrap_or(r.clone())).collect();
     for i in 0..reals.len() { for j in 0..i { if inside(&reals[i], &reals[j]) || inside(&reals[j], &reals[i]) { return Err("Overlapping roots".into()); } } }
+    // Hashes from an earlier catalog, keyed by what would change if the file did.
+    let mut cache: HashMap<(String, u64, i64, String), String> = HashMap::new();
+    if let Some(prev) = &a.previous {
+        use std::io::BufRead;
+        let reader = std::io::BufReader::new(File::open(prev).map_err(|e| format!("{}: {e}", prev.display()))?);
+        for line in reader.lines() {
+            let line = line.map_err(|e| format!("{}: {e}", prev.display()))?;
+            if line.is_empty() { continue; }
+            let v: serde_json::Value = serde_json::from_str(&line).map_err(|e| format!("{}: {e}", prev.display()))?;
+            if v.get("ch").is_some() || v.get("ur").is_some() { continue; }
+            let (Some(p), Some(sz), Some(m), Some(id), Some(h)) = (v["p"].as_str(), v["s"].as_u64(), v["m"].as_i64(), v["id"].as_str(), v["h"].as_str()) else { continue };
+            if h.len() != 64 || !h.bytes().all(|b| b.is_ascii_hexdigit()) { continue; }
+            // Only the same machine or drive label: two rotated backup drives can share paths, times and inode numbers.
+            if v["mc"].as_str().unwrap_or("") != a.machine { continue; }
+            cache.insert((p.to_string(), sz, m, id.to_string()), h.to_string());
+        }
+    }
     prepare_out(&a.out, &roots)?;
     let started = std::time::Instant::now();
     let mut errors = Vec::new();
@@ -327,18 +344,6 @@ fn run() -> Result<(), String> {
     for (i, f) in files.iter().enumerate() { if f.size >= rules.min_size { rep_of.entry(f.id.clone()).or_insert(i); } }
     let mut reps: Vec<usize> = rep_of.values().copied().collect();
     reps.sort_unstable();
-    // Hashes from an earlier catalog, keyed by what would change if the file did.
-    let mut cache: HashMap<(String, u64, i64, String), String> = HashMap::new();
-    if let Some(prev) = &a.previous {
-        let text = fs::read_to_string(prev).map_err(|e| format!("{}: {e}", prev.display()))?;
-        for line in text.lines().filter(|l| !l.is_empty()) {
-            let v: serde_json::Value = serde_json::from_str(line).map_err(|e| format!("{}: {e}", prev.display()))?;
-            if v.get("ch").is_some() || v.get("ur").is_some() { continue; }
-            let (Some(p), Some(sz), Some(m), Some(id), Some(h)) = (v["p"].as_str(), v["s"].as_u64(), v["m"].as_i64(), v["id"].as_str(), v["h"].as_str()) else { continue };
-            if h.len() != 64 { continue; }
-            cache.insert((p.to_string(), sz, m, id.to_string()), h.to_string());
-        }
-    }
     let chunk = a.chunk;
     let cache = &cache;
     let reused = std::sync::atomic::AtomicU64::new(0);
@@ -350,7 +355,11 @@ fn run() -> Result<(), String> {
         // comes from the earlier catalog when nothing about the file changed.
         if let Some(h) = cache.get(&(f.path.clone(), f.size, f.mtime_ms, f.id.clone())) {
             reused.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-            return (i, partial, h.clone(), false, false);
+            let changed = match fs::symlink_metadata(&f.real) {
+                Ok(m) => !m.is_file() || identity(&m, &f.real, &f.path).0 != f.id || m.len() != f.size || mtime_ms(&m) != f.mtime_ms,
+                Err(_) => true,
+            };
+            return (i, partial, h.clone(), changed, false);
         }
         let hash = match full_hash(&f.real) { Ok(h) => h, Err(_) => return (i, partial, String::new(), false, true) };
         // The file must still be the one we listed: same identity, size and time.
