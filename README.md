@@ -84,6 +84,14 @@ After 30 days, empty old batches for good, after another set of confirmations:
 sweepalome purge --quarantine ./quarantine
 ```
 
+Want every path to keep working? Replace each duplicate with a link to the kept copy instead:
+
+```sh
+sweepalome clean --report ./scan/report.json --apply --quarantine ./quarantine --action hardlink
+```
+
+`--action reflink` does the same with copy-on-write clones on Btrfs, XFS, APFS, and ZFS 2.2+ with block cloning turned on (not on Windows). Either way the original still goes to quarantine first, so restore works, and the space comes back when you purge. Hardlinks need the duplicate and the kept copy on the same drive, and an edit through either path changes both; reflinks stay independent.
+
 The report comes from `sweepalome scan --details`. Cleanup works on one machine's scan, so a copy on another drive is never moved from a merge. Put the quarantine folder on the same drive as the files to make moves instant.
 
 ## Browser version
